@@ -4,6 +4,10 @@
 
 Glyphs 4 是一款 macOS 应用。本仓库为它提供 SMuFL 分类表和字体元数据导出插件；数据来自 SMuFL 1.5 (draft) 官方元数据。安装器同时兼容 Glyphs 3 的目录结构。
 
+本项目适配 Glyphs 4 的脚本已经并入 SMuFL 官方仓库的 [`scripts/glyphsapp`](https://github.com/w3c-cg/smufl/tree/gh-pages/scripts/glyphsapp)。
+
+愿每个人都能专心、全心投入自己真正想画的符号，不被复杂的规范和技术绊住手脚。
+
 ## 截图
 
 启动窗口（5 个预创建入口）：

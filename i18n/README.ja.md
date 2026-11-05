@@ -4,6 +4,10 @@
 
 Glyphs 4 は macOS アプリです。本リポジトリはその SMuFL 分類表とフォントメタデータ書き出しプラグインを提供します。データは SMuFL 1.5（draft）の公式メタデータに基づいています。インストーラは Glyphs 3 のフォルダ構成にも対応します。
 
+本プロジェクトの Glyphs 4 用スクリプトは SMuFL 公式リポジトリの [`scripts/glyphsapp`](https://github.com/w3c-cg/smufl/tree/gh-pages/scripts/glyphsapp) に統合されました。
+
+誰もが、複雑な仕様や技術に足を取られることなく、自分の描きたい記号に集中できますように。
+
 ## スクリーンショット
 
 起動ウィンドウ（5 つのプリセット）:

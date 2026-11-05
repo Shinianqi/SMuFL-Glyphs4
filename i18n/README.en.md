@@ -4,6 +4,10 @@
 
 Glyphs 4 is a macOS app. This repository provides SMuFL classification tables and a font metadata exporter for it; data comes from the official SMuFL 1.5 (draft) metadata. The installer also covers the Glyphs 3 folder layout.
 
+This project’s script for Glyphs 4 is now part of the official SMuFL repository: [`scripts/glyphsapp`](https://github.com/w3c-cg/smufl/tree/gh-pages/scripts/glyphsapp).
+
+Everyone should be able to focus fully on the symbols they want to draw, without getting held up by specs and technical details.
+
 ## Screenshots
 
 Startup window with the five presets:
