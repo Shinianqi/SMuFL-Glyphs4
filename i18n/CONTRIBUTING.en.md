@@ -30,6 +30,8 @@ python3 tools/fetch_upstream.py --ref <tag-or-commit>
 python3 tools/build_all.py
 ```
 
+If Python reports an SSL certificate error, see [`docs/BUILD.en.md`](../docs/BUILD.en.md).
+
 ## Code
 
 - Python 3.9+, standard library only.

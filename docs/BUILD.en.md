@@ -32,6 +32,10 @@ git diff --stat data/
 `fetch_upstream.py` uses the GitHub contents API and updates `VERSION.json`
 and `SHA256SUMS`. The current data follows the 1.5 draft on `gh-pages`.
 
+If Python reports `CERTIFICATE_VERIFY_FAILED`, point `SSL_CERT_FILE` at the
+system or certifi CA bundle and retry. This is a Python certificate
+configuration issue, not a problem with the upstream data.
+
 ## Install and package
 
 ```bash

@@ -4,8 +4,8 @@
 
 | 路径 | 来源 |
 |---|---|
-| `data/upstream/*.json` | `w3c-cg/smufl` 的 `metadata/`，commit `f9d12b2` |
-| `data/layout/legacy.json` | 分组结构（名字 + range/class 引用） |
+| `data/upstream/*.json` | `w3c-cg/smufl` 的 `metadata/`，commit `a86fde4e` |
+| `data/layout/legacy.json` | 本项目的侧边栏布局（名字来自早期结构；不是 SMuFL 官方格式） |
 | `data/layout/anchors.json` | 按 range 的锚点兜底规则 |
 | `data/layout/anchors.glyphs.json` | 从 Bravura 的 `glyphsWithAnchors`/`glyphBBoxes` 归一化的逐字形锚点 |
 | `data/generated/*` | `tools/` 生成 |
@@ -14,6 +14,6 @@
 | `plugin/smufl_metadata_exporter.py`、`plugin/tests/*` | 本项目 |
 | `plugin/bundle/Contents/MacOS/{main.py,plugin}` | GlyphsSDK 模板 |
 | `plugin/smufl_optional_reference.json`、`plugin/smufl_sets_template.json`、`data/layout/anchors.glyphs.json` | Bravura `redist/Bravura.json` |
-| `data/third-party/bravura/LICENSE-OFL-1.1.txt` | SIL 官方文本 |
+| `data/third-party/bravura/LICENSE-OFL-1.1.txt` | Bravura 的 OFL-1.1 文本（含版权声明） |
 
 上游快照可以用 `shasum -a 256 -c data/upstream/SHA256SUMS` 校验。

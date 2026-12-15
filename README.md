@@ -57,7 +57,7 @@ SMuFL Glyphs
 
 ### 安装
 
-用 `release/pkg/` 里的安装包：
+用 [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) 里的安装包：
 
 | 包 | 作用 |
 |---|---|
@@ -67,6 +67,7 @@ SMuFL Glyphs
 | `SMuFL-Metadata-Uninstall.pkg` | 卸载导出插件 |
 
 装完 ⌘Q 退出 Glyphs 再打开。首次打开未签名安装包会被 macOS 拦截，处理步骤和手动安装见 [`release/README.md`](release/README.md)。
+`release/pkg/` 和 `release/manual/` 是 `./install/build-release.sh` 生成的本地构建产物，不在 Git 中。
 
 ## 导出器
 
@@ -75,7 +76,8 @@ SMuFL Glyphs
 `glyphAdvanceWidths`、`glyphsWithAnchors`、`glyphBBoxes`、`glyphsWithAlternates`、
 `ligatures`、`sets`、`optionalGlyphs`。不修改 `.glyphs` 工程。
 
-安装：双击 `release/pkg/SMuFL-Metadata.pkg`，或把
+安装：从 [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) 下载
+`SMuFL-Metadata.pkg`，或本地构建后双击 `release/pkg/SMuFL-Metadata.pkg`；也可以把
 `release/manual/SMuFL Metadata/SMuFL Metadata.glyphsPlugin` 复制到：
 
 ```text
@@ -95,6 +97,13 @@ python3 tools/build_all.py
 [`data/layout/legacy.json`](data/layout/legacy.json)，只存分组名和 range/class 引用；
 锚点规则在 [`data/layout/anchors.json`](data/layout/anchors.json)。
 详见 [`docs/BUILD.md`](docs/BUILD.md)。
+
+## 文档
+
+- [锚点](docs/ANCHORS.md)
+- [构建](docs/BUILD.md)
+- [来源](docs/PROVENANCE.md)
+- [许可](docs/LICENSING.md)
 
 ## 许可
 

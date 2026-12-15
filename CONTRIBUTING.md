@@ -28,6 +28,8 @@ python3 tools/fetch_upstream.py --ref <tag-or-commit>
 python3 tools/build_all.py
 ```
 
+如果遇到 SSL 证书错误，见 [`docs/BUILD.md`](docs/BUILD.md)。
+
 ## 代码
 
 - Python 3.9+，只用标准库。

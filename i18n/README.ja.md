@@ -54,9 +54,11 @@ SMuFL Glyphs
 
 ### インストール
 
-`release/` の pkg を使います。署名されていないため初回起動は macOS に
+[Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) の pkg を使います。署名されていないため初回起動は macOS に
 ブロックされます。手順と手動インストールは
 [`release/README.ja.md`](../release/README.ja.md) を参照してください。
+`release/pkg/` と `release/manual/` は `./install/build-release.sh` が生成するローカルの
+ビルド成果物で、Git には含まれません。
 
 ## 書き出しプラグイン
 
@@ -79,6 +81,13 @@ Python 標準ライブラリのみ使用します。サイドバー構成は
 [`data/layout/legacy.json`](../data/layout/legacy.json)、アンカールールは
 [`data/layout/anchors.json`](../data/layout/anchors.json) にあります。
 詳しくは [`docs/BUILD.ja.md`](../docs/BUILD.ja.md)。
+
+## ドキュメント
+
+- [アンカー](../docs/ANCHORS.ja.md)
+- [ビルド](../docs/BUILD.ja.md)
+- [出所](../docs/PROVENANCE.ja.md)
+- [ライセンス](../docs/LICENSING.ja.md)
 
 ## ライセンス
 

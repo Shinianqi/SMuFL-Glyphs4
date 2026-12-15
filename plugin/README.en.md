@@ -8,7 +8,10 @@ Generates the SMuFL font metadata JSON from the current Glyphs 4 project.
 
 **A. Plugin (recommended)**
 
-Double-click `release/pkg/SMuFL-Metadata.pkg`, or copy
+Download `SMuFL-Metadata.pkg` from
+[Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases), or run
+`./install/build-release.sh` and double-click `release/pkg/SMuFL-Metadata.pkg`.
+You can also copy
 `release/manual/SMuFL Metadata/SMuFL Metadata.glyphsPlugin` to:
 
 ```text
@@ -54,6 +57,14 @@ Written next to the `.glyphs` file as `<font name>.json`.
 
 Writes are atomic: a failure leaves no partial file and never modifies the
 `.glyphs` project.
+
+## OpenType feature coverage
+
+Only simple `sub` substitutions are interpreted (`salt`, `ssNN`, `cvNN` and
+ligatures such as `liga`). Contextual substitutions, class lookups that cannot
+be expanded, and automatic features without generated code are skipped and
+recorded in the run report. For complex features, check the report or let
+Glyphs generate the complete feature code first.
 
 ## Glyph names
 
@@ -125,6 +136,13 @@ config file > Glyphs custom parameters > metadataSource > omitted
 
 If both are set, the config file wins; leave the key `null` to use the custom
 parameter.
+
+## Logging
+
+The exporter writes diagnostic messages to `~/Library/Logs/SMuFLMetadataExporter.log`
+by default. They may include Python paths, project paths and output paths. Set
+`SMUFL_DEBUG_LOG=0` before starting Glyphs to disable the exporter's own
+diagnostics; the plugin's load and menu messages still go to the same file.
 
 ## Data files
 

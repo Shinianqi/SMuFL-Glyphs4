@@ -4,6 +4,9 @@
 
 两个组件各自的安装/卸载 pkg，以及对应的手动安装文件。
 
+安装包从 [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) 下载。
+本目录的 `pkg/` 和 `manual/` 由 `./install/build-release.sh` 生成，不在 Git 中。
+
 | 文件 | 作用 |
 |---|---|
 | `pkg/SMuFL-Glyphs.pkg` | 安装分类表（GlyphData、Groups、图标、筛选器） |

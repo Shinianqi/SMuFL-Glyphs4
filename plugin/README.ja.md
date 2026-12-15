@@ -8,7 +8,9 @@ Glyphs 4 の現在のプロジェクトから SMuFL のフォントメタデー�
 
 **A. プラグイン（推奨）**
 
-`release/pkg/SMuFL-Metadata.pkg` をダブルクリックするか、
+[Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) から
+`SMuFL-Metadata.pkg` をダウンロードするか、`./install/build-release.sh` を実行して
+`release/pkg/SMuFL-Metadata.pkg` をダブルクリックします。または
 `release/manual/SMuFL Metadata/SMuFL Metadata.glyphsPlugin` を次にコピーします。
 
 ```text
@@ -54,6 +56,13 @@ data/generated/smufl_glyphnames.json
 
 書き込みはアトミックです。失敗しても中途半端なファイルを残さず、`.glyphs`
 プロジェクトも変更しません。
+
+## OpenType 機能の対応範囲
+
+現在は単純な `sub` 置換だけを解析します（`salt`、`ssNN`、`cvNN`、`liga` などの
+合字）。Contextual substitution、展開できない class lookup、生成コードのない
+automatic feature はスキップされ、実行レポートに記録されます。複雑な機能は
+レポートを確認するか、先に Glyphs で完全な feature コードを生成してください。
 
 ## グリフ名
 
@@ -123,6 +132,13 @@ Naruto-Regular.glyphs  → Naruto-Regular.smufl-config.json
 ```
 
 両方ある場合は設定ファイルが優先です。`null` にするとカスタムパラメータを使います。
+
+## ログ
+
+書き出しプラグインは既定で `~/Library/Logs/SMuFLMetadataExporter.log` に診断情報を
+書きます。Python のパス、プロジェクトのパス、出力パスが含まれることがあります。
+Glyphs を起動する前に `SMUFL_DEBUG_LOG=0` を設定すると、書き出し側の診断ログを
+止められます。プラグインの読み込みとメニューのログは同じファイルに残ります。
 
 ## データファイル
 

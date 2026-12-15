@@ -29,6 +29,8 @@ python3 tools/fetch_upstream.py --ref <tag-or-commit>
 python3 tools/build_all.py
 ```
 
+SSL 証明書エラーが出た場合は [`docs/BUILD.ja.md`](../docs/BUILD.ja.md) を参照してください。
+
 ## コード
 
 - Python 3.9+、標準ライブラリのみ。

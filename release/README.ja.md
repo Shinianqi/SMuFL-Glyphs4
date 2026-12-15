@@ -5,6 +5,10 @@
 2 つのコンポーネントそれぞれのインストール/アンインストール pkg と、
 手動インストール用のファイルです。
 
+インストールパッケージは [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases)
+からダウンロードします。このディレクトリの `pkg/` と `manual/` は
+`./install/build-release.sh` が生成するもので、Git には含まれません。
+
 | ファイル | 用途 |
 |---|---|
 | `pkg/SMuFL-Glyphs.pkg` | 分類表（GlyphData、Groups、アイコン、フィルタ）をインストール |

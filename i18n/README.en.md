@@ -57,7 +57,7 @@ and `stemUpSE` / `stemDownNW` / split stem anchors (noteheads). See
 
 ### Install
 
-Use the packages in `release/pkg/`:
+Use the packages from [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases):
 
 | Package | Purpose |
 |---|---|
@@ -69,6 +69,8 @@ Use the packages in `release/pkg/`:
 Quit Glyphs completely (Cmd-Q) and reopen. The first launch of an unsigned
 package is blocked by macOS; the steps and manual install are in
 [`release/README.md`](../release/README.en.md).
+`release/pkg/` and `release/manual/` are local build outputs from
+`./install/build-release.sh`; they are not in Git.
 
 ## Exporter
 
@@ -78,7 +80,9 @@ Runs from the Glyphs 4 Script menu and writes the SMuFL font metadata JSON:
 `glyphsWithAlternates`, `ligatures`, `sets`, `optionalGlyphs`. It does not
 modify the `.glyphs` project.
 
-Install with `release/pkg/SMuFL-Metadata.pkg`, or copy
+Download `SMuFL-Metadata.pkg` from
+[Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases), or build locally
+and double-click `release/pkg/SMuFL-Metadata.pkg`. You can also copy
 `release/manual/SMuFL Metadata/SMuFL Metadata.glyphsPlugin` into
 `~/Library/Application Support/Glyphs 4/Plugins/`.
 See [`plugin/README.md`](../plugin/README.md).
@@ -94,6 +98,13 @@ Standard library only. Sidebar structure lives in
 [`data/layout/legacy.json`](../data/layout/legacy.json); anchor rules in
 [`data/layout/anchors.json`](../data/layout/anchors.json). See
 [`docs/BUILD.en.md`](../docs/BUILD.en.md).
+
+## Documentation
+
+- [Anchors](../docs/ANCHORS.en.md)
+- [Build](../docs/BUILD.en.md)
+- [Provenance](../docs/PROVENANCE.en.md)
+- [Licensing](../docs/LICENSING.en.md)
 
 ## License
 

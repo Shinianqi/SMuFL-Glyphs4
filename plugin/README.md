@@ -8,7 +8,9 @@
 
 **A. 插件（推荐）**
 
-双击 `release/pkg/SMuFL-Metadata.pkg`，或把
+从 [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) 下载
+`SMuFL-Metadata.pkg`，或自己运行 `./install/build-release.sh` 后双击
+`release/pkg/SMuFL-Metadata.pkg`；也可以把
 `release/manual/SMuFL Metadata/SMuFL Metadata.glyphsPlugin` 复制到：
 
 ```text
@@ -51,6 +53,13 @@ data/generated/smufl_glyphnames.json
 | `optionalGlyphs` | U+F400–U+F8FF | 开 |
 
 写入是原子的：失败时不会留下半个文件，也不会改动 `.glyphs` 工程。
+
+## OpenType 特性支持范围
+
+目前只解析简单的 `sub` 替换（`salt`、`ssNN`、`cvNN` 和 `liga` 等连字）。
+Contextual substitution、无法展开的 class lookup，以及没有生成代码的
+automatic feature 会被跳过，并在运行报告里记录。复杂特性请检查报告，或先让
+Glyphs 生成完整的 feature 代码。
 
 ## 字形命名
 
@@ -115,6 +124,12 @@ Naruto-Regular.glyphs  → Naruto-Regular.smufl-config.json
 ```
 
 两边都填时配置文件赢；配置文件里留 `null`，就走自定义参数。
+
+## 日志
+
+导出器默认把诊断信息写到 `~/Library/Logs/SMuFLMetadataExporter.log`，其中可能
+包含 Python 路径、工程路径和输出路径。启动 Glyphs 前设置 `SMUFL_DEBUG_LOG=0`
+可以关闭导出器自身的诊断日志；插件的加载和菜单日志仍会写入同一个文件。
 
 ## 数据文件
 
