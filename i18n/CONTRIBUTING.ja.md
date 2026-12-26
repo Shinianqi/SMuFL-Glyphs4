@@ -8,7 +8,7 @@
 
 | 内容 | ファイル |
 |---|---|
-| グループ、プリセット | `data/layout/legacy.json` |
+| グループ、プリセット | `data/layout/sidebar.json` |
 | アンカーのルール | `data/layout/anchors.json`、`anchors.glyphs.json` |
 | アイコン | `icons/` |
 | 生成ロジック | `tools/build_*.py` |
@@ -17,7 +17,7 @@
 python3 tools/build_all.py
 ```
 
-コミットには `data/generated/` の変更も含めてください。
+`data/generated/` と `data/layout/legacy.json` の変更もコミットしてください。後者は旧ツール向けに自動生成されるため、編集は `sidebar.json` で行います。
 
 ## SMuFL データの更新
 

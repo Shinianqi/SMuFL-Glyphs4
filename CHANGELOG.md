@@ -2,6 +2,15 @@
 
 > 中文为准。[English](i18n/CHANGELOG.en.md) · [日本語](i18n/CHANGELOG.ja.md)
 
+## 1.1.1 — 2026-12-26
+
+- 侧边栏补齐 `Tuplets Supplement`，将土耳其和 Wyschnegradsky 变音记号的标签分别更正为 53-EDO 和 72-EDO。布局源文件改为 [sidebar.json](data/layout/sidebar.json)，过渡期内继续生成内容相同的 `legacy.json`。
+- 导出器支持简单的 OpenType 字形类替换。只有能唯一确定组成字形时才生成连字记录，遇到歧义会提示。保留用字形备注填写 `description` 的行为。
+- 补充 222 条 `alternateCodepoint`，提示码位冲突。单次导出内复用码位和测量结果，减少重复读取。
+- 识别带 `.ss01` 等后缀的可选字形，保留草案未列出的样式集类型并提示。回退到 `metadataSource` 时跳过码位与当前字体不符的目标字形。
+- 对照有效包围盒检查最终的 `cutOut*` 坐标，提示零面积或越界的情况，保留原坐标。
+- 安装和卸载时备份被替换或移出的文件，卸载时保留用户修改过的图标。更新中、英、日三语的入门、安装和配置说明。
+
 ## 1.1.0 — 2026-10-27
 
 ### 导出器

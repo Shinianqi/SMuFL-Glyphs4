@@ -1,59 +1,40 @@
-# SMuFL Metadata — 手動インストール
+# SMuFL Metadata 手動インストール
 
 > 中国語版を優先します。[中文](README.md) · [English](README.en.md)
 
-フォントメタデータ書き出しプラグイン。分類表は
-`release/manual/SMuFL Glyphs/` にあります。
+メタデータ書き出しプラグインは Glyphs 4 専用です。分類表は隣の `SMuFL Glyphs/` にあります。
 
-## インストール
+## プラグインのインストール
 
 1. ⌘Q で Glyphs を完全に終了します。
-2. `SMuFL Metadata.glyphsPlugin` を次にコピーします。
-
-```text
-~/Library/Application Support/Glyphs 4/Plugins/
-```
-
-3. Glyphs を開き直します。
-
-**Script** メニューに `Export SMuFL Metadata…` が追加されます。
+2. Finder で ⇧⌘G を押し、`~/Library/Application Support/Glyphs 4/Plugins/` に移動します。同名のプラグインがあれば、Glyphs のフォルダ外へ移してバックアップします。
+3. `SMuFL Metadata.glyphsPlugin` を丸ごとコピーし、Glyphs を開き直します。
 
 ## 使い方
 
-1. `.glyphs` プロジェクトを開きます。
-2. **Script > Export SMuFL Metadata…** を実行します。
-3. 保存先を選びます。既定はプロジェクトと同じ場所の `<フォント名>.json` です。
+1. `.glyphs` プロジェクトを開き、**Script → Export SMuFL Metadata…** を選びます。
+2. 保存先を選びます。既定ではプロジェクトと同じ場所に `<フォント名>.json` として保存します。
+3. **Window → Macro Window** で実行レポートを確認します。出力項目はプロジェクトの内容と設定によって変わります。`.glyphs` ファイルは変更されません。
 
-出力には SMuFL の `engravingDefaults`、`glyphAdvanceWidths`、
-`glyphsWithAnchors`、`glyphBBoxes`、`glyphsWithAlternates`、`ligatures`、
-`sets`、`optionalGlyphs` が含まれます。`.glyphs` プロジェクトは変更しません。
+設定が必要な場合は、プロジェクトの隣に `smufl-config.example.json` を `<プロジェクトファイル名>.smufl-config.json` としてコピーしてください。すべてのキーは任意です。`ssNN` を使う場合は Bravura のテンプレートが自分のデザインに合うか確認し、必要に応じて `setsTemplate` を変更します。
 
-### 設定
+## スクリプト版を使う場合
 
-`smufl-config.example.json` をプロジェクトの隣に
-`<プロジェクトファイル名>.smufl-config.json` としてコピーし、必要な項目だけ
-編集します。すべてのキーは任意です。
-
-### スクリプト版を使う場合
-
-`smufl_metadata_exporter.py` と `smufl_glyphnames.json` を次に置きます。
+プラグインかスクリプトのどちらかを選びます。スクリプトを使うには、Finder でプラグインを右クリックし、「パッケージの内容を表示」から `Contents/Resources/` を開きます。同名のファイルをバックアップしてから、次の 4 ファイルをまとめて `~/Library/Application Support/Glyphs 4/Scripts/` にコピーします。
 
 ```text
-~/Library/Application Support/Glyphs 4/Scripts/
+smufl_metadata_exporter.py
+smufl_glyphnames.json
+smufl_optional_reference.json
+smufl_sets_template.json
 ```
 
-その後 Option キーを押しながら **Script → Reload Scripts**（⌘⌥⇧Y）を選ぶか、Glyphs を再起動します。
+Option キーを押しながら **Script → Reload Scripts**（⌘⌥⇧Y）を選ぶか、Glyphs を再起動します。メニュー項目は **Export SMuFL Metadata JSON** です。再配布の際は `Contents/Resources/` のライセンスと著作権表示も同梱してください。
 
 ## アンインストール
 
-Glyphs を終了して次を削除します。
-
-```text
-~/Library/Application Support/Glyphs 4/Plugins/SMuFL Metadata.glyphsPlugin
-```
+Glyphs を終了し、`Plugins/` から `SMuFL Metadata.glyphsPlugin` を取り除きます。スクリプト版の場合は `Scripts/` にコピーした 4 ファイルだけを取り除きます。必要に応じてバックアップを復元してください。
 
 ## 必要なもの
 
-プラグインは Glyphs 内蔵の Python で動作し、PyObjC が必要です。無い場合は
-`install_pyobjc.command`、またはその中の手動コマンドを実行し、⌘Q で Glyphs を
-終了してから再起動してください。
+Glyphs が使う Python に PyObjC が必要です。見つからない場合は、`install_pyobjc.command` が同じ Python を選んでいることを確認し、実行するかファイル内の手順で手動インストールします。完了後に ⌘Q で Glyphs を終了して開き直してください。

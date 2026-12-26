@@ -5,7 +5,7 @@
 ## 1. 单元测试（不需要安装 Glyphs）
 
 ```bash
-cd ..
+cd plugin  # 从仓库根目录执行
 SMUFL_EXPORTER_NO_MAIN=1 python3 -m unittest discover -s tests -v
 ```
 
@@ -15,8 +15,10 @@ SMUFL_EXPORTER_NO_MAIN=1 python3 -m unittest discover -s tests -v
 
 `SMUFL_EXPORTER_NO_MAIN=1` 用于阻止导入脚本时自动执行 Glyphs 菜单入口。
 
-当前共有 **59 个测试**，覆盖：
+单元测试覆盖以下行为。
 
+- 主码位和兼容码位的识别、冲突提示、单次导出的缓存生命周期；
+- 字形类的展开、歧义连字、备注说明和 `cutOut` 几何警告；
 - staff space 换算（UPM 1000 / 2048）；
 - 规范名、别名、Unicode 兜底、拒绝乱猜；
 - 多母版策略；
@@ -40,12 +42,11 @@ python3 -m venv .venv
   --report /tmp/YourFont_report.txt
 ```
 
-工具只把 `GSApplication` 替换成桩（它位于 Glyphs 可执行文件，不在框架中），
-这样 `GlyphsApp` 模块才能导入；`GSFont`、`GSGlyph`、`GSLayer`、`GSAnchor`、
+工具在导入 `GlyphsApp` 时为框架中找不到的类（如 `GSApplication`）提供占位对象。
+`GSFont`、`GSGlyph`、`GSLayer`、`GSAnchor`、
 `layer.bounds` 等都是 GlyphsCore 4.2 的真实类。字体只读打开，不会保存。
 
-这个工具只是开发/验证辅助；正式的 Glyphs 脚本不需要额外安装 PyObjC，
-Glyphs 自带的 Python 环境已经提供 AppKit。
+这里的虚拟环境只用于独立测试。安装插件或脚本时，请另外确认 Glyphs 选用的 Python 能导入 `objc` 和 `AppKit`，见[导出器指南](../README.md)。
 
 ## 3. 样例
 

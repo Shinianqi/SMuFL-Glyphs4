@@ -2,56 +2,47 @@
 
 > 中文为准。[English](README.en.md) · [日本語](README.ja.md)
 
-两个组件各自的安装/卸载 pkg，以及对应的手动安装文件。
+从 [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) 下载需要的组件。两者可以单独安装。
 
-安装包从 [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) 下载。
-本目录的 `pkg/` 和 `manual/` 由 `./install/build-release.sh` 生成，不在 Git 中。
+| 组件 | 安装 | 卸载 |
+|---|---|---|
+| 分类表、图标和筛选器 | `SMuFL-Glyphs.pkg` | `SMuFL-Glyphs-Uninstall.pkg` |
+| 元数据导出插件 | `SMuFL-Metadata.pkg` | `SMuFL-Metadata-Uninstall.pkg` |
 
-| 文件 | 作用 |
-|---|---|
-| `pkg/SMuFL-Glyphs.pkg` | 安装分类表（GlyphData、Groups、图标、筛选器） |
-| `pkg/SMuFL-Glyphs-Uninstall.pkg` | 卸载分类表 |
-| `pkg/SMuFL-Metadata.pkg` | 安装元数据导出插件 |
-| `pkg/SMuFL-Metadata-Uninstall.pkg` | 卸载元数据导出插件 |
+## 安装与卸载
 
-手动安装：
+按 ⌘Q 完全退出 Glyphs，双击相应的 pkg，按向导操作，完成后重新打开 Glyphs。
 
-| 目录 | 作用 |
-|---|---|
-| `manual/SMuFL Glyphs/` | 复制 `Info/`、`Filters/` 到 Glyphs 的 Application Support |
-| `manual/SMuFL Metadata/` | 复制 `SMuFL Metadata.glyphsPlugin` 到 `Plugins/` |
-
-## 安装
-
-两个组件互相独立，装哪个都可以。
-
-1. 双击 `SMuFL-Glyphs.pkg`，按向导安装；
-2. 双击 `SMuFL-Metadata.pkg`，按向导安装；
-3. ⌘Q 完全退出 Glyphs，再打开。
-
-
-安装位置：
-
-```text
-~/Library/Application Support/Glyphs 4/
-```
+安装器将文件写入当前登录用户的 `~/Library/Application Support/Glyphs 4/`。
+如果已有 Glyphs 3 目录，分类表的安装和卸载也会处理该目录。Glyphs 3 内的使用效果未经验证。导出插件只支持 Glyphs 4。
 
 ### 未签名安装包
 
-首次双击 pkg 时，macOS 会拦截并提示“Apple 无法验证”。按下面操作：
+如果 macOS 提示无法验证安装包，请先确认下载来源。
 
-1. 点 **完成**；
-2. 打开 **系统设置 → 隐私与安全性**，滚到 **安全性**；
-3. 在「允许以下来源的应用程序」下方找到被拦截的 pkg，点 **仍要打开**；
-4. 用触控 ID 或密码确认；
-5. 随后弹出的对话框再点 **仍要打开**。
+1. 点 **完成**。
+2. 打开 **系统设置 → 隐私与安全性**，滚到 **安全性**。
+3. 找到刚被拦截的安装包，点 **仍要打开**。
+4. 按提示用触控 ID 或密码确认，再点 **仍要打开**。
 
-如果列表里没有出现条目，先双击一次 pkg，再回到设置里查看。
+### 备份与恢复
 
-## 卸载
+从 1.1.1 起，pkg 和开发用的 `install.sh` 会把被替换或卸载的文件移至以下目录。每次操作单独保存，保留原有的相对路径。
 
-双击对应的 `Uninstall.pkg`，结束页会显示「卸载完成」，然后重启 Glyphs。
+```text
+~/Library/Application Support/SMuFL for Glyphs/Backups/<时间-随机值>/Glyphs 4/
+```
 
-## 版本
+卸载时会保留与包内内容不同的同名图标。安装器遇到目标路径中的符号链接会停止。
+如需恢复，请先退出 Glyphs，找到对应时间的备份，将需要的文件逐一复制回原位置。
+卸载不会自动还原旧版。确认不再需要后，可以自行清理备份。
 
-1.1.0。
+从旧版升级时如果出现 `Permission denied`，请在访达中选中提示的文件夹，按 ⌘I 检查「共享与权限」。当前用户需要能读写该目录。请仅处理报错的目录，保留其他字体和插件的权限设置。
+
+## 手动安装
+
+下载以 `-manual.zip` 结尾的附件，解压后阅读 `manual/SMuFL Glyphs/` 或
+`manual/SMuFL Metadata/` 中的 README。手动复制前请自行备份同名文件。
+分类表的许可与署名在 `SMuFL Licenses/`，插件的在包内 `Contents/Resources/`。
+
+本地运行 `./install/build-release.sh` 生成 `release/pkg/` 和 `release/manual/`。这些目录不在 Git 中。

@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -323,6 +324,115 @@ class TestExtraction(BaseCase):
 # ---------------------------------------------------------------------------
 # Font metadata, config, validation and output
 # ---------------------------------------------------------------------------
+
+class TestCompatibility(BaseCase):
+    def test_alternate_codepoints_and_dual_encoding(self):
+        for raw, codes, expected in [
+            ("uni266F", ["266F"], "accidentalSharp"),
+            ("uniE262", ["266F", "E262"], "accidentalSharp"),
+            ("u1D11E", ["1D11E"], "gClef"),
+            ("uniE962", ["E962", "1D1B9"], "mensuralWhiteSemibrevis"),
+        ]:
+            with self.subTest(codes=codes):
+                glyph = Glyph(raw, unicodes=codes, anchors={"cutOutNE": Anchor("cutOutNE", 120, 120)})
+                result = run_export(Font([glyph]), self.tmpdir)
+                self.assertTrue(result.report.ok, result.report.errors)
+                for key in ("glyphBBoxes", "glyphAdvanceWidths", "glyphsWithAnchors"):
+                    self.assertIn(expected, result.metadata[key])
+
+    def test_conflicting_or_shared_codepoints_are_not_guessed(self):
+        for codes, warning in [(["E261", "266F"], "glyph-unicode-multiple"),
+                               (["1D1B9"], "glyph-unicode-ambiguous")]:
+            with self.subTest(codes=codes):
+                result = run_export(Font([Glyph("glyph1", unicodes=codes)]), self.tmpdir)
+                self.assertIn(warning, {i.code for i in result.report.warnings})
+                self.assertNotIn("glyphBBoxes", result.metadata)
+
+    def test_glyphdata_fallback_restores_canonical_names(self):
+        path = os.path.join(os.path.dirname(ROOT), "data", "generated", "GlyphData-SMuFL.xml")
+        data = exporter._load_glyphnames_from_xml(path)
+        self.assertEqual(data.codepoint_of("4stringTabClef"), "U+E06E")
+        self.assertEqual(data.codepoint_of("6stringTabClef"), "U+E06D")
+        self.assertNotIn("fourStringTabClef", data.canonical_names)
+
+    def test_separate_unicode_equivalent_does_not_replace_pua_metrics(self):
+        sharp = Glyph("accidentalSharp", "E262", width=250)
+        other = Glyph("uni266F", "266F", width=600)
+        for pair in ([sharp, other], [other, sharp]):
+            result = run_export(Font(pair), self.tmpdir)
+            self.assertTrue(result.report.ok, result.report.errors)
+            self.assertEqual(result.metadata["glyphAdvanceWidths"], {"accidentalSharp": 1.0})
+            self.assertIn("glyph-unicode-shadowed", {i.code for i in result.report.warnings})
+
+    def test_unicode_mismatch_without_anchors_and_mixed_fonts(self):
+        for name, codes, mismatched in [
+            ("gClef", ["E062"], True), ("gClef", ["E050", "E062"], True),
+            ("gClef", ["1D11E", "E050"], False), ("fourStringTabClef", ["E050"], True),
+        ]:
+            result = run_export(Font([Glyph(name, unicodes=codes), Glyph("A", "0041")]), self.tmpdir)
+            warnings = {i.code for i in result.report.warnings}
+            self.assertEqual("glyph-codepoint-mismatch" in warnings, mismatched)
+            self.assertNotIn("glyph-unmapped", warnings)
+            self.assertEqual(len(result.metadata["glyphAdvanceWidths"]), 1)
+
+    def test_unicode_cache_lasts_one_export_including_manual_overrides(self):
+        glyph = Glyph("uniE050", "E050")
+        font = Font([glyph])
+        config = {"glyphsWithAnchors": {"gClef": {"cutOutNE": [1, 1]}}}
+        with mock.patch.object(exporter, "_glyph_unicodes", wraps=exporter._glyph_unicodes) as read:
+            result = run_export(font, self.tmpdir, config=config)
+            self.assertEqual(read.call_count, 1)
+            self.assertIn("gClef", result.metadata["glyphsWithAnchors"])
+            glyph.unicodes = ["E062"]
+            result = run_export(font, self.tmpdir)
+            self.assertEqual(read.call_count, 2)
+            self.assertIn("fClef", result.metadata["glyphAdvanceWidths"])
+
+    def test_cutout_diagnostics_follow_manual_override_without_changing_values(self):
+        glyph = Glyph("accidentalSharp", "E262", {
+            "cutOutNE": Anchor("cutOutNE", 500, 200),
+            "cutOutNW": Anchor("cutOutNW", 100, 500),
+            "cutOutSW": Anchor("cutOutSW", 0, 20),
+            "cutOutSE": Anchor("cutOutSE", 100, 20),
+        })
+        config = {"glyphsWithAnchors": {"accidentalSharp": {"cutOutNE": [1, 1], "cutOutSE": [3, 1]}}}
+        result = run_export(Font([glyph]), self.tmpdir, config=config, write=True)
+        self.assertTrue(result.ok)
+        warnings = [i for i in result.report.warnings if i.code.startswith("cutout-")]
+        self.assertEqual([i.code for i in warnings], ["cutout-empty", "cutout-outside"])
+        self.assertIn("cutOutSW", warnings[0].message)
+        self.assertIn("cutOutNW", warnings[0].message)
+        self.assertNotIn("cutOutNE", warnings[0].message)
+        self.assertIn("cutOutSE", warnings[1].message)
+        self.assertEqual(result.metadata["glyphsWithAnchors"]["accidentalSharp"]["cutOutSE"], [3, 1])
+        config["includeGlyphBBoxes"] = False
+        result = run_export(Font([glyph]), self.tmpdir, config=config)
+        self.assertFalse(any(i.code.startswith("cutout-") for i in result.report.warnings))
+
+    def test_note_is_the_preferred_description_including_ligatures(self):
+        font = Font([Glyph("gClef", "E050"), Glyph("timeSig8", "E088"),
+                     Glyph("gClefCustom", "F780", note="  低八度 G 谱号  ")],
+                    features=[Feature("liga", "sub gClef timeSig8 by gClefCustom;")])
+        result = run_export(font, self.tmpdir)
+        for section in ("optionalGlyphs", "ligatures"):
+            self.assertEqual(result.metadata[section]["gClefCustom"]["description"], "低八度 G 谱号")
+
+    def test_engraving_preserves_fractional_stroke_and_reuses_measurements(self):
+        hairpin = Glyph("dynamicCrescendoHairpin", "E53E", paths=[Path([Node(10, 0), Node(10, 0.25)])])
+        staff = Glyph("staff1Line", "E010", bounds=Rect(0, 0, 500, 25))
+        with mock.patch.object(exporter, "_measure_engraving_ruler",
+                               wraps=exporter._measure_engraving_ruler) as measure:
+            result = run_export(Font([hairpin, staff]), self.tmpdir)
+            self.assertEqual(measure.call_count, 2)
+        defaults = result.metadata["engravingDefaults"]
+        self.assertEqual(defaults["hairpinThickness"], 0.001)
+        self.assertEqual(defaults["lyricLineThickness"], 0.1)
+
+    def test_lowercase_optional_name_is_flagged_and_preserved(self):
+        result = run_export(Font([Glyph("unif4ab", "F4AB")]), self.tmpdir)
+        self.assertIn("optional-generic-names", {i.code for i in result.report.warnings})
+        self.assertIn("unif4ab", result.metadata["optionalGlyphs"])
+
 
 class TestMetadataAndConfig(BaseCase):
     def test_version_conversion_decimal(self):

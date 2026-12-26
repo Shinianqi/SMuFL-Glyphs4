@@ -9,7 +9,7 @@ following and rebuild:
 
 | Content | File |
 |---|---|
-| Groups, presets | `data/layout/legacy.json` |
+| Groups, presets | `data/layout/sidebar.json` |
 | Anchor rules | `data/layout/anchors.json`, `anchors.glyphs.json` |
 | Icons | `icons/` |
 | Generation logic | `tools/build_*.py` |
@@ -18,7 +18,7 @@ following and rebuild:
 python3 tools/build_all.py
 ```
 
-Include the `data/generated/` changes in the commit.
+Include changes to `data/generated/` and `data/layout/legacy.json` in the commit. The latter is a generated copy for older tools. Edit only `sidebar.json`.
 
 ## Updating the SMuFL data
 

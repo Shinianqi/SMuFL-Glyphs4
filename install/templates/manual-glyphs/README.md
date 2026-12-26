@@ -2,60 +2,41 @@
 
 > 中文为准。[English](README.en.md) · [日本語](README.ja.md)
 
-分类表（GlyphData、Groups、图标、筛选器）。插件版在
-`release/manual/SMuFL Metadata/`。
+本目录含分类表、图标和筛选器。元数据导出插件在相邻的 `SMuFL Metadata/` 目录。
 
 ## 安装
 
-1. ⌘Q 完全退出 Glyphs。
-2. 把本目录下的 `Info` 和 `Filters` 复制到：
+1. 按 ⌘Q 完全退出 Glyphs。
+2. 在访达中按 ⇧⌘G，前往 `~/Library/Application Support/Glyphs 4/`。
+3. 先将同名文件备份到 Glyphs 目录外，再按下面的结构逐个复制本包的文件。缺少的目录可自行创建。请保留已有目录中的其他文件。
+4. 重新打开 Glyphs。
 
 ```text
-~/Library/Application Support/Glyphs 4/
-```
-
-结果应为：
-
-```text
-~/Library/Application Support/Glyphs 4/
+Glyphs 4/
 ├── Filters/
 │   └── CustomFilterSMuFL.plist
-└── Info/
-    ├── GlyphData-SMuFL.xml
-    ├── Groups-SMuFL.plist
-    └── Icons/
-        └── *Template.svg
+├── Info/
+│   ├── GlyphData-SMuFL.xml
+│   ├── Groups-SMuFL.plist
+│   └── Icons/  （本包的 13 个 SVG 文件）
+└── SMuFL Licenses/
+    ├── LICENSE
+    ├── LICENSE-OFL-1.1.txt
+    └── NOTICE
 ```
-
-3. 重新打开 Glyphs。
-
-如果已经有自己的 `GlyphData-*.xml` 或 `Groups-*.plist`，逐个文件复制，
-不要整个文件夹覆盖。
 
 ## 使用
 
 - 侧边栏出现 `SMuFL Glyphs` 和 `SMuFL Common Glyphs`。
-- 启动窗口的「预创建字形」有 5 个入口。
-- 字形按 Unicode 码位排序。
-
-锚点需要手动应用：选中字形后执行 **Glyph > Set Anchors（⌘U）**。
-`Dynamics` 会得到 `opticalCenter`，音符类字形会得到 `stemUpSE`、`stemDownNW`、
-`splitStemUpSE`、`splitStemDownNW`。
+- 启动窗口有 5 个预设。新字形已有名称和 Unicode 码位，轮廓留空，供你绘制。
+- 画好轮廓后选中字形，执行 **Glyph → Set Anchors（⌘U）**。锚点位置是近似值，请按实际轮廓微调。
 
 ## 卸载
 
-退出 Glyphs，删除：
-
-```text
-~/Library/Application Support/Glyphs 4/Info/GlyphData-SMuFL.xml
-~/Library/Application Support/Glyphs 4/Info/Groups-SMuFL.plist
-~/Library/Application Support/Glyphs 4/Info/Icons/*Template.svg
-~/Library/Application Support/Glyphs 4/Filters/CustomFilterSMuFL.plist
-```
+退出 Glyphs，对照本包逐个移出上面列出的文件。图标只移出与本包名称和内容都相同的文件。保留其他文件和目录，按需恢复自己的备份。
 
 ## 常见问题
 
-- **侧边栏没有出现**：确认文件在 `Application Support/Glyphs 4/Info/` 下，
-  而不是 `Glyphs 4/Info/Info/`。
-- **提示 `Invalid filter in sidebar`**：删除 `Filters/CustomFilterSMuFL.plist` 再试。
-- **Glyphs 启动报错**：删掉刚复制的文件，确认 XML/plist 没有被编辑器改坏。
+- **侧边栏没有出现**　确认 XML 和 plist 在 `Glyphs 4/Info/` 下，检查是否多套了一层 `Info/`。
+- **提示 `Invalid filter in sidebar`**　先将 `Filters/CustomFilterSMuFL.plist` 移出再试。
+- **Glyphs 启动报错**　移出刚复制的文件，确认 XML 和 plist 没被编辑器改坏。

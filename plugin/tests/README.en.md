@@ -5,7 +5,7 @@
 ## 1. Unit tests (no Glyphs installation required)
 
 ```bash
-cd ..
+cd plugin  # from the repository root
 SMUFL_EXPORTER_NO_MAIN=1 python3 -m unittest discover -s tests -v
 ```
 
@@ -16,8 +16,10 @@ The tests inject a small mock of the Glyphs 4 object model (`font.masters`,
 `SMUFL_EXPORTER_NO_MAIN=1` stops the script from running its Glyphs menu
 entry on import.
 
-There are **59 tests**, covering:
+The tests cover the following behavior.
 
+- primary and alternate codepoints, conflicts and per-export caching
+- glyph classes, ambiguous ligatures, note-based descriptions and `cutOut` diagnostics
 - staff space conversion (UPM 1000 / 2048);
 - canonical names, aliases, Unicode fallback, refusing to guess;
 - multi-master strategy;
@@ -41,13 +43,12 @@ python3 -m venv .venv
   --report /tmp/YourFont_report.txt
 ```
 
-The tool only stubs `GSApplication` (it lives in the Glyphs executable, not
-in the framework) so that `GlyphsApp` can be imported; `GSFont`, `GSGlyph`,
+The tool stubs unavailable classes such as `GSApplication` when importing
+`GlyphsApp`. The objects used for `GSFont`, `GSGlyph`,
 `GSLayer`, `GSAnchor`, `layer.bounds` and so on are the real GlyphsCore 4.2
 classes. The font is opened read-only and never saved.
 
-This tool is a development aid only. The normal Glyphs script needs no extra
-PyObjC install; the Python bundled with Glyphs already provides AppKit.
+The virtual environment above is for standalone tests. For the plugin or script, check that the interpreter selected in Glyphs can import `objc` and `AppKit`. See the [exporter guide](../README.en.md).
 
 ## 3. Sample
 

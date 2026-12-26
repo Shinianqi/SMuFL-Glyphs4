@@ -2,62 +2,47 @@
 
 > 中国語版を優先します。[中文](README.md) · [English](README.en.md)
 
-2 つのコンポーネントそれぞれのインストール/アンインストール pkg と、
-手動インストール用のファイルです。
+[Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases) から必要なものをダウンロードします。片方だけでも利用できます。
 
-インストールパッケージは [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases)
-からダウンロードします。このディレクトリの `pkg/` と `manual/` は
-`./install/build-release.sh` が生成するもので、Git には含まれません。
+| コンポーネント | インストール | アンインストール |
+|---|---|---|
+| 分類表、アイコン、フィルタ | `SMuFL-Glyphs.pkg` | `SMuFL-Glyphs-Uninstall.pkg` |
+| メタデータ書き出しプラグイン | `SMuFL-Metadata.pkg` | `SMuFL-Metadata-Uninstall.pkg` |
 
-| ファイル | 用途 |
-|---|---|
-| `pkg/SMuFL-Glyphs.pkg` | 分類表（GlyphData、Groups、アイコン、フィルタ）をインストール |
-| `pkg/SMuFL-Glyphs-Uninstall.pkg` | 分類表を削除 |
-| `pkg/SMuFL-Metadata.pkg` | メタデータ書き出しプラグインをインストール |
-| `pkg/SMuFL-Metadata-Uninstall.pkg` | プラグインを削除 |
+## インストールとアンインストール
 
-手動インストール:
+⌘Q で Glyphs を完全に終了し、該当する pkg をダブルクリックして案内に従います。完了したら Glyphs を開き直します。
 
-| フォルダ | 用途 |
-|---|---|
-| `manual/SMuFL Glyphs/` | `Info/` と `Filters/` を Glyphs の Application Support にコピー |
-| `manual/SMuFL Metadata/` | `SMuFL Metadata.glyphsPlugin` を `Plugins/` にコピー |
-
-## インストール
-
-2 つのコンポーネントは独立しています。どちらだけでも構いません。
-
-1. `SMuFL-Glyphs.pkg` をダブルクリックして手順に従います。
-2. `SMuFL-Metadata.pkg` をダブルクリックして手順に従います。
-3. ⌘Q で Glyphs を完全に終了し、再起動します。
-
-
-インストール先:
-
-```text
-~/Library/Application Support/Glyphs 4/
-```
+インストール先は、ログイン中のユーザの `~/Library/Application Support/Glyphs 4/` です。
+既に Glyphs 3 のフォルダがある場合、分類表のインストールとアンインストールはそのフォルダにも適用されます。Glyphs 3 での動作は未確認です。書き出しプラグインは Glyphs 4 専用です。
 
 ### 署名されていないパッケージ
 
-pkg を初めて開くと、macOS が「Apple は検証できませんでした」と表示してブロックします。
+macOS でパッケージを検証できないと表示されたら、まずダウンロード元を確認してください。
 
 1. **完了** をクリックします。
-2. **システム設定 → プライバシーとセキュリティ** を開き、**セキュリティ** まで
-   スクロールします。
-3. 「アプリケーションの許可」の下に表示されるブロックされた pkg の
-   **このまま開く** をクリックします。
-4. Touch ID またはパスワードで確認します。
-5. 続いて表示されるダイアログでも **このまま開く** をクリックします。
+2. **システム設定 → プライバシーとセキュリティ** を開き、**セキュリティ** までスクロールします。
+3. ブロックされた pkg を見つけて **このまま開く** をクリックします。
+4. Touch ID またはパスワードで確認し、もう一度 **このまま開く** をクリックします。
 
-一覧に表示されない場合は、pkg をもう一度ダブルクリックしてから設定を
-開き直してください。
+### バックアップと復元
 
-## アンインストール
+1.1.1 以降の pkg と開発用の `install.sh` は、置き換えるファイルや削除するファイルを、元のフォルダ構成のまま操作ごとに次の場所に移動します。
 
-対応する `Uninstall.pkg` をダブルクリックします。最後のページに
-「卸载完成」（アンインストール完了）と表示されます。その後 Glyphs を再起動します。
+```text
+~/Library/Application Support/SMuFL for Glyphs/Backups/<日時-ランダムな文字列>/Glyphs 4/
+```
 
-## バージョン
+アンインストール時に、同名でも配布版と内容の異なるアイコンは残ります。対象のパスにシンボリックリンクがあれば処理を中止します。
+復元するには、Glyphs を終了し、日時を確認してバックアップから必要なファイルだけを元の場所にコピーします。
+アンインストールしても旧版には自動で戻りません。不要になったバックアップは手動で削除できます。
 
-1.1.0。
+旧版からの更新で `Permission denied` が表示されたら、Finder で該当フォルダを選び、⌘I で「共有とアクセス権」を確認します。現在のユーザに読み書きの権限が必要です。他のフォントやプラグインへの影響を避けるため、変更は該当フォルダだけに限ります。
+
+## 手動インストール
+
+末尾が `-manual.zip` の添付ファイルをダウンロードし、展開後に `manual/SMuFL Glyphs/` または
+`manual/SMuFL Metadata/` の README をお読みください。コピーの前に同名のファイルを自分でバックアップしてください。
+ライセンスと著作権表示は、分類表では `SMuFL Licenses/`、プラグインではパッケージ内の `Contents/Resources/` にあります。
+
+`./install/build-release.sh` がローカルに生成する `release/pkg/` と `release/manual/` は Git に含まれません。

@@ -516,7 +516,7 @@
 						</dict>
 						<dict>
 							<key>name</key>
-							<string>Accidentals 24-EDO Turkish</string>
+							<string>Accidentals 53-EDO Turkish</string>
 							<key>list</key>
 							<array>
 								<string>accidental1CommaSharp</string>
@@ -531,7 +531,7 @@
 						</dict>
 						<dict>
 							<key>name</key>
-							<string>Accidentals 24-EDO Wyschnegradsky</string>
+							<string>Accidentals 72-EDO Wyschnegradsky</string>
 							<key>list</key>
 							<array>
 								<string>accidentalWyschnegradsky1TwelfthsSharp</string>
@@ -8030,6 +8030,21 @@
 								<string>tuplet8</string>
 								<string>tuplet9</string>
 								<string>tupletColon</string>
+							</array>
+						</dict>
+						<dict>
+							<key>name</key>
+							<string>Tuplets Supplement</string>
+							<key>list</key>
+							<array>
+								<string>tupletParenthesisLeftItalic</string>
+								<string>tupletParenthesisRightItalic</string>
+								<string>tupletParenthesisLeftRoman</string>
+								<string>tupletParenthesisRightRoman</string>
+								<string>tupletBracketLeftItalic</string>
+								<string>tupletBracketRightItalic</string>
+								<string>tupletBracketLeftRoman</string>
+								<string>tupletBracketRightRoman</string>
 							</array>
 						</dict>
 						<dict>

@@ -8,7 +8,7 @@
 
 | 内容 | 文件 |
 |---|---|
-| 分组、预创建入口 | `data/layout/legacy.json` |
+| 分组、预创建入口 | `data/layout/sidebar.json` |
 | 锚点规则 | `data/layout/anchors.json` |
 | 图标 | `icons/` |
 | 生成规则 | `tools/build_*.py` |
@@ -17,7 +17,7 @@
 python3 tools/build_all.py
 ```
 
-提交时带上 `data/generated/` 的变更。
+提交时带上 `data/generated/` 和 `data/layout/legacy.json` 的变更。后者是供旧版工具读取的兼容副本，请勿直接编辑。
 
 ## 更新 SMuFL 数据
 

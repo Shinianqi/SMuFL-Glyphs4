@@ -34,12 +34,18 @@ if _RESOURCE_DIR not in sys.path:
 
 # The exporter normally runs main() at import time.  In the plugin, import it
 # as a library and call main() only from the menu action.
+_previous_no_main = os.environ.get("SMUFL_EXPORTER_NO_MAIN")
 os.environ["SMUFL_EXPORTER_NO_MAIN"] = "1"
 try:
     import smufl_metadata_exporter as exporter
 except Exception as exc:
     _log(f"exporter import failed: {exc!r}")
     raise
+finally:
+    if _previous_no_main is None:
+        os.environ.pop("SMUFL_EXPORTER_NO_MAIN", None)
+    else:
+        os.environ["SMUFL_EXPORTER_NO_MAIN"] = _previous_no_main
 
 
 class SMuFLMetadataPlugin(GeneralPlugin):
@@ -54,7 +60,8 @@ class SMuFLMetadataPlugin(GeneralPlugin):
         # Glyphs can re-run a plugin's start() during a reload without
         # recreating the menu.  Do not append a second identical item.
         try:
-            for existing in menu.itemArray():
+            submenu = menu.submenu() if hasattr(menu, "submenu") else menu
+            for existing in submenu.itemArray():
                 if existing.title() == self.name:
                     # Reuse the item but retarget it at the current plugin
                     # instance, so a reload cannot leave a stale target.

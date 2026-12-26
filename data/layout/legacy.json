@@ -17,11 +17,11 @@
        "range": "gouldArrowQuartertoneAccidentals24Edo"
       },
       {
-       "name": "Accidentals 24-EDO Turkish",
+       "name": "Accidentals 53-EDO Turkish",
        "range": "turkishFolkMusicAccidentals"
       },
       {
-       "name": "Accidentals 24-EDO Wyschnegradsky",
+       "name": "Accidentals 72-EDO Wyschnegradsky",
        "range": "wyschnegradskyAccidentals72Edo"
       },
       {
@@ -853,6 +853,10 @@
       {
        "name": "Tuplets",
        "range": "tuplets"
+      },
+      {
+       "name": "Tuplets Supplement",
+       "range": "tupletsSupplement"
       },
       {
        "name": "Turkish Folk Music Accidentals",

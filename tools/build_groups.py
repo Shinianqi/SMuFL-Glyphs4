@@ -2,18 +2,17 @@
 """Build Groups-SMuFL.plist from the official SMuFL metadata + the layout file.
 
 Inputs : data/upstream/{glyphnames,classes,ranges}.json
-         data/layout/legacy.json
-Outputs: data/generated/Groups-SMuFL.plist
+         data/layout/sidebar.json
+Outputs: data/generated/Groups-SMuFL.plist, data/layout/legacy.json
 
-The layout file describes *structure only*: group names, nesting and which
-SMuFL range/class feeds each leaf.  Every glyph list is looked up in the
-official metadata, so no glyph list is stored in this repository.
+Most leaves reference an official range or class. A few curated selections
+list individual canonical glyph names.
 
 Layout node kinds:
     {"name": ..., "children": [...]}      a group
     {"name": ..., "range": "<key>"}       leaf fed by ranges.json
     {"name": ..., "class": "<key>"}       leaf fed by classes.json
-    {"name": ..., "list": [...]}          leaf with an explicit list (unused)
+    {"name": ..., "list": [...]}          leaf with an explicit list
 
 Optional keys: "icon" (file stem in icons/), "predicate", "hidden".
 """
@@ -21,6 +20,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import shutil
 import sys
 from typing import Dict, List
 
@@ -31,7 +31,7 @@ def build():
     glyphnames = common.upstream("glyphnames.json")
     classes = common.upstream("classes.json")
     ranges = common.upstream("ranges.json")
-    layout = common.load_json(os.path.join(common.LAYOUT, "legacy.json"))
+    layout = common.load_json(common.SIDEBAR)
 
     codepoints: Dict[str, int] = {}
     for name, entry in glyphnames.items():
@@ -40,7 +40,10 @@ def build():
             codepoints[common.glyphs_name(name)] = number
 
     def glyphs(names) -> List[str]:
-        known = [common.glyphs_name(n) for n in names if n in glyphnames]
+        unknown = set(names) - glyphnames.keys()
+        if unknown:
+            common.fail("unknown SMuFL glyphs: %s" % sorted(unknown))
+        known = [common.glyphs_name(n) for n in names]
         return common.sort_names_by_codepoint(known, codepoints)
 
     def resolve(node) -> List[str]:
@@ -145,6 +148,11 @@ def build():
 
 def main() -> int:
     document, total = build()
+    # Older downstream tools fetch this raw GitHub URL. A symlink would
+    # expose its target path as text rather than a JSON document.
+    if os.path.islink(common.LEGACY_SIDEBAR):
+        common.fail("refusing to overwrite a symlink at " + common.LEGACY_SIDEBAR)
+    shutil.copyfile(common.SIDEBAR, common.LEGACY_SIDEBAR)
     os.makedirs(os.path.dirname(common.GROUPS_PLIST), exist_ok=True)
     with open(common.GROUPS_PLIST, "wb") as handle:
         plistlib.dump(document, handle, fmt=plistlib.FMT_XML, sort_keys=False)

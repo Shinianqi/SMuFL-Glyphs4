@@ -5,7 +5,7 @@ Run after `python3 tools/build_all.py`:
 
     python3 tools/verify.py
 
-Exits non-zero on the first failed check and prints what was expected.
+Reports consistency failures and exits non-zero if any check failed.
 """
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ import os
 import plistlib
 import re
 import sys
+from collections import Counter
+from pathlib import Path
 from typing import Dict, List
 
 import smufl_common as common
@@ -27,6 +29,11 @@ def check(condition: bool, message: str) -> None:
 
 
 def main() -> int:
+    FAILURES.clear()
+    legacy = Path(common.LEGACY_SIDEBAR)
+    check(legacy.is_file() and not legacy.is_symlink()
+          and legacy.read_bytes() == Path(common.SIDEBAR).read_bytes(),
+          "legacy.json must be a regular, byte-identical copy of sidebar.json")
     # ---- upstream snapshot integrity -----------------------------------------
     sums_path = os.path.join(common.UPSTREAM, "SHA256SUMS")
     check(os.path.isfile(sums_path), "data/upstream/SHA256SUMS is missing")
@@ -63,6 +70,11 @@ def main() -> int:
     check(len(rows) == len(glyphnames),
           "GlyphData has %d glyphs, SMuFL has %d" % (len(rows), len(glyphnames)))
     expected_names = {common.glyphs_name(n) for n in glyphnames}
+    for name, entry in glyphnames.items():
+        row = table.get(common.glyphs_name(name), {})
+        cp = common.codepoint_hex(entry["codepoint"])
+        check(row.get("unicode") == cp and row.get("production") == "uni" + cp,
+              "%s does not use SMuFL codepoint %s" % (name, cp))
     check(set(table) == expected_names,
           "GlyphData names differ: missing=%s extra=%s"
           % (sorted(expected_names - set(table))[:8],
@@ -112,7 +124,7 @@ def main() -> int:
                 check(not unknown,
                       "%s / %s references unknown glyphs: %s"
                       % (path, node.get("name"), unknown[:5]))
-                duplicates = {n for n in names if names.count(n) > 1}
+                duplicates = {n for n, count in Counter(names).items() if count > 1}
                 check(not duplicates,
                       "%s / %s has duplicates: %s"
                       % (path, node.get("name"), sorted(duplicates)[:5]))
@@ -147,6 +159,24 @@ def main() -> int:
     names = [c.get("name") for c in categories]
     check(names == ["SMuFL Glyphs", "SMuFL Common Glyphs"],
           "unexpected top-level categories: %s" % names)
+    # Some classes and ranges have identical members. Check each index
+    # separately, including multiplicity, independently of the presets.
+    indices = {group["name"]: group.get("subGroup", [])
+               for category in categories if category.get("name") == "SMuFL Glyphs"
+               for group in category.get("subGroup", [])}
+    for title, source in (("Ranges A-Z", {k: v["glyphs"] for k, v in ranges.items()}),
+                          ("Classes A-Z", classes)):
+        actual = Counter(frozenset(g.get("list", [])) for g in indices.get(title, []))
+        for key, members in source.items():
+            signature = frozenset(common.glyphs_name(n) for n in members)
+            check(actual[signature] > 0, "%s missing or incomplete: %s" % (title, key))
+            actual[signature] -= 1
+        check(not +actual, "%s has unexpected or duplicate groups" % title)
+    labels = {g["name"]: set(g.get("list", [])) for g in indices.get("Classes A-Z", [])}
+    for label, key in (("Accidentals 53-EDO Turkish", "accidentals53EDOTurkish"),
+                       ("Accidentals 72-EDO Wyschnegradsky", "accidentals72EDOWyschnegradsky")):
+        check(labels.get(label) == {common.glyphs_name(n) for n in classes[key]},
+              "missing or mislabeled class: " + label)
     for category in categories:
         check(bool(category.get("subGroup", [])),
               "%s has no groups" % category.get("name"))
@@ -166,7 +196,7 @@ def main() -> int:
     for entry in precreate:
         check(set(entry.get("list", [])) <= all_names,
               "precreate %r contains unknown names" % entry.get("name"))
-    check(any(len(entry.get("list", [])) == len(glyphnames) for entry in precreate),
+    check(any(e.get("name") == "SMuFL Glyphs" and set(e["list"]) == all_names for e in precreate),
           "'SMuFL Glyphs' does not contain every glyph")
 
     # ---- plugin snapshot ------------------------------------------------------
@@ -179,10 +209,16 @@ def main() -> int:
               "snapshot names differ from SMuFL glyphnames.json")
         check(snapshot.get("glyphCount") == len(glyphnames),
               "snapshot glyphCount is wrong")
-        class_names = set(classes)
+        membership = {}
+        for class_name, members in classes.items():
+            for member in members:
+                membership.setdefault(member, []).append(class_name)
         for name, entry in glyphs.items():
-            check(set(entry.get("classes", [])) <= class_names,
-                  "snapshot %s has unknown classes" % name)
+            check(entry.get("classes") == sorted(membership.get(name, [])),
+                  "snapshot %s has incorrect classes" % name)
+            for key in ("codepoint", "alternateCodepoint"):
+                check(entry.get(key) == glyphnames.get(name, {}).get(key),
+                      "snapshot %s has incorrect %s" % (name, key))
 
     if FAILURES:
         print("FAILED (%d)" % len(FAILURES))

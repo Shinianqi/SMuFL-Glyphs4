@@ -1,42 +1,33 @@
 #!/bin/bash
-# 为 Glyphs 4 当前使用的 Python 安装 PyObjC。
-# 双击运行；如果 Gatekeeper 拦截，请右键 -> 打开。
+# Use the same interpreter as Glyphs. To specify one explicitly, run
+# PYTHON="/path/to/python3" ./install_pyobjc.command
+# Manual equivalent: "/path/to/python3" -m pip install --user pyobjc-framework-Cocoa
 set -u
 
-PY="${PYTHON:-/Library/Frameworks/Python.framework/Versions/3.14/bin/python3}"
-if [ ! -x "$PY" ]; then
-    PY="$(command -v python3)"
-fi
-
-echo "Glyphs 4 配置的 Python:"
-echo "  $PY"
-echo
-
-if [ -z "$PY" ] || [ ! -x "$PY" ]; then
-    echo "找不到 python3。请在“终端”手动运行："
-    echo "  /Library/Frameworks/Python.framework/Versions/3.14/bin/python3 -m pip install --user pyobjc-framework-Cocoa"
-    echo
-    read -n 1 -s -r -p "按任意键关闭..."
+PY="${PYTHON:-$(command -v python3 || true)}"
+if [[ ! -f "$PY" || ! -x "$PY" ]]; then
+    echo "找不到 Python。请用 PYTHON 指定 Glyphs 使用的解释器路径。"
+    echo "Set PYTHON to the full path of the Python interpreter used by Glyphs."
     exit 1
 fi
 
-"$PY" -m pip install --user pyobjc-framework-Cocoa
-STATUS=$?
-
-echo
-if [ "$STATUS" -eq 0 ]; then
-    if "$PY" -c "import objc, AppKit" >/dev/null 2>&1; then
-        echo "PyObjC 安装成功。"
-        echo "请完全退出 Glyphs 4（⌘Q），重新打开后再运行脚本。"
-    else
-        echo "PyObjC 已安装，但当前 Python 仍无法导入 objc/AppKit。"
-        echo "请把下面的输出保存下来，反馈问题时一并提供："
-        "$PY" -c "import sys; print(sys.executable); print(sys.path)" 2>&1
-    fi
-else
-    echo "安装失败。请在“终端”手动运行："
-    echo "  $PY -m pip install --user pyobjc-framework-Cocoa"
+echo "请核对此路径是否与 Glyphs 中的 Python 一致。"
+echo "Check that Glyphs uses this Python interpreter."
+echo "  $PY"
+"$PY" --version || exit 1
+if "$PY" -c "import objc, AppKit" >/dev/null 2>&1; then
+    echo "当前 Python 已能导入 PyObjC。PyObjC is already available."
+    exit 0
 fi
 
-echo
-read -n 1 -s -r -p "按任意键关闭..."
+echo "将为当前用户安装 pyobjc-framework-Cocoa。"
+read -r -p "Install pyobjc-framework-Cocoa for this user? [y/N] " reply || exit 1
+case "$reply" in
+    y|Y|yes|YES) ;;
+    *) echo "已取消。Cancelled."; exit 0 ;;
+esac
+
+"$PY" -m pip install --user pyobjc-framework-Cocoa || exit 1
+"$PY" -c "import objc, AppKit" || exit 1
+echo "安装成功。请按 ⌘Q 完全退出 Glyphs 并重新打开。"
+echo "Installed. Quit Glyphs with Cmd-Q and reopen it."

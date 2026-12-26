@@ -2,6 +2,15 @@
 
 > Chinese is the primary language. [中文](../CHANGELOG.md) · [日本語](CHANGELOG.ja.md)
 
+## 1.1.1 — 2026-12-26
+
+- Added the missing `Tuplets Supplement` range and corrected the Turkish and Wyschnegradsky accidental labels to 53-EDO and 72-EDO respectively. [sidebar.json](../data/layout/sidebar.json) is now the layout source. Builds keep an identical `legacy.json` during the transition.
+- The exporter reads simple OpenType class substitutions and warns when it cannot determine a unique ligature sequence. Glyph notes still supply `description`.
+- Added 222 `alternateCodepoint` entries and warnings for conflicting assignments. The exporter reuses codepoint lookups and measurements within each run.
+- Recognizes optional glyph suffixes such as `.ss01`, preserves set types beyond the draft list with a warning, and skips stale `metadataSource` targets when codepoints no longer match the font.
+- The exporter checks the final `cutOut*` coordinates against valid bounding boxes and flags empty or out-of-bounds rectangles without moving anchors.
+- Installers back up replaced and removed files. Uninstallers keep modified icons. Updated the getting started, installation and configuration guides in Chinese, English and Japanese.
+
 ## 1.1.0 — 2026-10-27
 
 ### Exporter

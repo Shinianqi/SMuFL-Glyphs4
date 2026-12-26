@@ -2,13 +2,45 @@
 
 > Chinese is the primary language. [中文](ANCHORS.md) · [日本語](ANCHORS.ja.md)
 
-The `anchors` attribute of `GlyphData` supports positioned anchors:
+## Using anchors
+
+New glyphs start without anchors. Once you have drawn the outlines, select the glyphs that need anchors and choose **Glyph → Set Anchors (⌘U)**. The template supplies **starting positions**. Check each one against the outline.
+
+![Setting anchors in Glyphs](images/anchors.gif)
+
+- Position `stemUpSE` and `stemDownNW` where the stems meet the notehead.
+- Check `opticalCenter` by placing the dynamic below a notehead and judging the visual alignment.
+- The `cutOut*` points mark empty corners of the bounding box that neighboring symbols can occupy. Test a chord with several accidentals to check for collisions.
+
+### Checking cut-outs
+
+For example, `cutOutNE` marks the **bottom left** corner of the empty rectangle at the top right. Putting the anchor on the right or top edge of the bounding box leaves a rectangle of zero width or height. Move it down and left, keeping the rectangle clear of the outline. If the corner has no usable space, remove that anchor.
+
+When valid `glyphBBoxes` data is available for the glyph, the [exporter](../plugin/README.en.md) summarizes warnings in the **Macro Window** for zero-area cut-outs or points clearly outside the bounding box. These warnings leave coordinates unchanged and allow export to continue. Check the actual outline yourself, including any anchors set in the configuration file.
+
+## Sources
+
+| File | Content |
+|---|---|
+| [`data/layout/anchors.glyphs.json`](../data/layout/anchors.glyphs.json) | Initial positions for 586 glyphs, derived from Bravura 1.482 `glyphsWithAnchors` and `glyphBBoxes` |
+| [`data/layout/anchors.json`](../data/layout/anchors.json) | Fallback rules for dynamics, noteheads, accidentals, multi-segment lines |
+
+Range rules apply only when a glyph has no individual entry. The templates define anchors for 1,016 glyphs, covering `stemUpSE`, `stemDownNW`, `splitStem*`, `cutOut*`,
+`noteheadOrigin`, `opticalCenter`, `repeatOffset`, `graceNoteSlash*` and more.
+
+Individual positions use Bravura’s staff-space coordinates rounded to
+`minX/centerX/maxX` and `minY/centerY/maxY/baseline` relative to each glyph's
+bounding box. They are approximations. Adjust by hand when needed.
+
+## Template syntax
+
+The `anchors` attribute of `GlyphData` sets initial anchor positions.
 
 ```xml
-<glyph name="ogonek" anchors="ogonek@maxX;baseline" .../>
+<glyph name="dynamicMezzo" category="SMuFL" anchors="opticalCenter@centerX;baseline"/>
 ```
 
-The syntax is `name@x-expression;y-expression`, comma-separated. Variables:
+The syntax is `name@x-expression;y-expression`, with commas between anchors.
 
 | Variable | Meaning |
 |---|---|
@@ -16,33 +48,10 @@ The syntax is `name@x-expression;y-expression`, comma-separated. Variables:
 | `minY` / `maxY` / `height` / `centerY` | vertical |
 | `baseline` / `ascender` / `descender` / `xHeight` / `capHeight` | vertical metrics |
 
-## Usage
+## Editing the templates
 
-![Applying anchors](images/anchors.gif)
-
-Glyphs does **not** add these anchors when a glyph is created; it applies them
-when you run **Glyph > Set Anchors (Cmd-U)**. If you do not need anchors, do
-not press Cmd-U and the glyph stays clean.
-
-## Sources
-
-| File | Content |
-|---|---|
-| `data/layout/anchors.glyphs.json` | Per-glyph anchors: Bravura 1.482 `glyphsWithAnchors` + `glyphBBoxes`, normalized to expressions; 586 glyphs |
-| `data/layout/anchors.json` | Per-range fallback rules: Dynamics, noteheads, accidentals, multi-segment lines |
-
-Per-glyph data wins; the range rules only fill the gaps. 1,016 glyphs currently
-carry anchors, covering `stemUpSE`, `stemDownNW`, `splitStem*`, `cutOut*`,
-`noteheadOrigin`, `opticalCenter`, `repeatOffset`, `graceNoteSlash*` and more.
-
-Coordinates are Bravura's staff-space values quantized to
-`minX/centerX/maxX` and `minY/centerY/maxY/baseline` relative to each glyph's
-bounding box. They are approximations; adjust by hand when needed.
-
-## Editing
-
-- One glyph: edit its entry in `anchors.glyphs.json`.
-- A whole range: edit `rules` in `anchors.json`; `ranges` uses keys from
+- For one glyph, edit its entry in `anchors.glyphs.json`.
+- For an entire range, edit `rules` in `anchors.json`. Use `ranges` keys from
   `data/upstream/ranges.json`.
 
 ```bash

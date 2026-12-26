@@ -5,7 +5,7 @@
 ## 1. 単体テスト（Glyphs のインストール不要）
 
 ```bash
-cd ..
+cd plugin  # リポジトリのルートから実行
 SMUFL_EXPORTER_NO_MAIN=1 python3 -m unittest discover -s tests -v
 ```
 
@@ -17,8 +17,10 @@ PyObjC も Glyphs も不要です。
 `SMUFL_EXPORTER_NO_MAIN=1` は、インポート時に Glyphs のメニュー項目を
 実行しないようにするためのものです。
 
-現在 **59 個のテスト**があり、次をカバーしています。
+次の動作をテストします。
 
+- 主コードポイントと代替コードポイント、競合、書き出しごとのキャッシュ
+- グリフクラス、曖昧な合字、メモからの説明、`cutOut` の検証
 - staff space の換算（UPM 1000 / 2048）
 - 正規名、別名、Unicode フォールバック、推測しないこと
 - 複数マスターの扱い
@@ -42,13 +44,11 @@ python3 -m venv .venv
   --report /tmp/YourFont_report.txt
 ```
 
-このツールは `GSApplication`（Glyphs の実行ファイル側にあり、フレームワークには
-含まれない）だけをスタブにし、`GlyphsApp` をインポートできるようにします。
+このツールは `GlyphsApp` のインポート時に、フレームワークにない `GSApplication` などのクラスをスタブに置き換えます。
 `GSFont`、`GSGlyph`、`GSLayer`、`GSAnchor`、`layer.bounds` などは GlyphsCore 4.2
 の実クラスです。フォントは読み取り専用で開き、保存はしません。
 
-このツールは開発・検証用です。通常の Glyphs スクリプトでは PyObjC を別途
-インストールする必要はありません。Glyphs 内蔵の Python が AppKit を提供します。
+上記の仮想環境は単独テスト専用です。プラグインやスクリプトの利用時には、Glyphs で選択した Python で `objc` と `AppKit` をインポートできるか確認してください。[書き出しガイド](../README.ja.md)もご覧ください。
 
 ## 3. サンプル
 

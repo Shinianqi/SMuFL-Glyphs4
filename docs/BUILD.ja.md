@@ -13,12 +13,12 @@ python3 tools/build_all.py
 | スクリプト | 出力 |
 |---|---|
 | `build_glyphdata.py` | `data/generated/GlyphData-SMuFL.xml` |
-| `build_groups.py` | `data/generated/Groups-SMuFL.plist` |
+| `build_groups.py` | `data/generated/Groups-SMuFL.plist`, `data/layout/legacy.json` |
 | `build_glyphnames_snapshot.py` | `data/generated/smufl_glyphnames.json` |
 
 最後に `verify.py` で結果を確認します。
 
-出力は決定的で、生成物はコミット済みです。インストールや利用に Python は不要です。
+生成済みの分類表がリポジトリに含まれており、分類表のインストールと利用に Python は不要です。[書き出しプラグインとスクリプト](../plugin/README.ja.md)には、Glyphs で使う Python 環境に PyObjC が必要です。
 
 ## SMuFL データの更新
 
@@ -55,13 +55,14 @@ certifi の CA bundle に向けて再試行してください。これは Python
 ## テスト
 
 ```bash
+./install/test-install.sh  # macOS のみ、一時ホームディレクトリでインストールと削除をテスト
 cd plugin
 SMUFL_EXPORTER_NO_MAIN=1 python3 -m unittest discover -s tests -v
 ```
 
 ## サイドバーの編集
 
-`data/layout/legacy.json` を編集します。
+`data/layout/sidebar.json` を編集します。
 
 - グループ: `{"name": ..., "icon": ..., "children": [...]}`
 - リーフ: `{"name": ..., "range": "<ranges.json のキー>"}` または
@@ -69,7 +70,7 @@ SMUFL_EXPORTER_NO_MAIN=1 python3 -m unittest discover -s tests -v
 - `languages[0].precreate` が起動ウィンドウの項目を定義します。`from` は
   `all` / `category:<名前>` / `basics:<名前>` / `name:<リーフ名>` に対応します。
 
-リーフにグリフ一覧は含まれません。グリフは公式データから取得します。
+一部のグループでは `list` に正規名を列挙します。`python3 tools/build_all.py` は同じ内容の `data/layout/legacy.json` を自動生成します。旧パスは非推奨です。新しいツールは `sidebar.json` を直接参照してください。
 
 > `Flags` の名前の末尾にはゼロ幅スペース（U+200B）があります。Glyphs の
 > `categories.strings` が `Flags` を「旗」にローカライズするため、この文字で

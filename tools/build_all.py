@@ -5,7 +5,7 @@
 
 Steps:
   1. tools/build_glyphdata.py          -> data/generated/GlyphData-SMuFL.xml
-  2. tools/build_groups.py             -> data/generated/Groups-SMuFL.plist
+  2. tools/build_groups.py             -> data/generated/Groups-SMuFL.plist + legacy.json mirror
   3. tools/build_glyphnames_snapshot.py-> data/generated/smufl_glyphnames.json
   4. tools/verify.py                   -> consistency checks
 

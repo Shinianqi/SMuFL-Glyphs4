@@ -1,32 +1,40 @@
 # SMuFL for Glyphs 4
 
-> Chinese is the primary language; this version is a translation. [中文](../README.md) · [日本語](README.ja.md)
+> Translated from the Chinese original. [中文](../README.md) · [日本語](README.ja.md)
 
-Glyphs 4 is a macOS app. This repository provides SMuFL classification tables and a font metadata exporter for it; data comes from the official SMuFL 1.5 (draft) metadata. The installer also covers the Glyphs 3 folder layout.
+SMuFL tools for Glyphs 4 on macOS. The classification tables create empty glyphs using the official SMuFL 1.5 draft metadata. The exporter plugin generates SMuFL font metadata JSON from the open project. You can use either tool on its own.
 
-This project’s script for Glyphs 4 is now part of the official SMuFL repository: [`scripts/glyphsapp`](https://github.com/w3c-cg/smufl/tree/gh-pages/scripts/glyphsapp).
+The official SMuFL repository now includes this project’s Glyphs 4 export script in [`scripts/glyphsapp`](https://github.com/w3c-cg/smufl/tree/gh-pages/scripts/glyphsapp).
 
 Everyone should be able to focus fully on the symbols they want to draw, without getting held up by specs and technical details.
 
-## Screenshots
+## Installation
 
-Startup window with the five presets:
+Download the packages you need from [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases). Quit Glyphs with ⌘Q before installing and reopen it afterwards.
 
-![Startup window](../docs/images/startup.png)
+| Component | Install | Uninstall |
+|---|---|---|
+| Classification tables | `SMuFL-Glyphs.pkg` | `SMuFL-Glyphs-Uninstall.pkg` |
+| Metadata exporter | `SMuFL-Metadata.pkg` | `SMuFL-Metadata-Uninstall.pkg` |
 
-Sidebar with both categories:
+The packages are unsigned. See the [installation guide](../release/README.en.md) if macOS blocks a package or you prefer to install manually.
+Installing or removing the tables also affects an existing Glyphs 3 folder. The tables have not been tested in Glyphs 3. The exporter requires Glyphs 4.
 
-![Sidebar](../docs/images/sidebar.png)
+## Getting started
+
+1. **Create glyphs.** With the tables installed, select **SMuFL** in the startup window, enable glyph creation and choose your groups. The new glyphs have names and code points. **You draw the outlines.**
+2. **Set anchors.** Once you have drawn the outlines, select the glyphs that need anchors and choose **Glyph → Set Anchors (⌘U)**. Adjust the [anchors](../docs/ANCHORS.en.md) to fit your design, especially stem attachments, optical centers for dynamics and `cutOut*` points for accidentals.
+3. **Export metadata.** With the plugin installed, open the font, choose **Script → Export SMuFL Metadata…** and select where to save the JSON. The exporter leaves the `.glyphs` project unchanged. Read the report in **Macro Window**. See the [exporter guide](../plugin/README.en.md) for options.
 
 ## Classification tables
 
-| Item | Count |
-|---|---|
-| Glyphs | 2,940 |
-| Classes | 85 |
-| Ranges | 132 |
-| Sidebar categories | `SMuFL Common Glyphs`, `SMuFL Glyphs` |
-| Startup-window presets | 5 |
+Each of the five startup presets lists glyphs in Unicode code point order. Choose from `SMuFL Common Glyphs` (916), `SMuFL Glyphs` (all 2,940), `Clefs` (61), `Time Signatures` (32) and `Notes & Rests` (172).
+
+![Five presets with SMuFL selected in the startup window](../docs/images/startup.png)
+
+The sidebar groups common glyphs into 12 categories. Browse the full collection by 85 classes or 132 ranges.
+
+![SMuFL Common Glyphs and SMuFL Glyphs in the sidebar](../docs/images/sidebar.png)
 
 ```text
 SMuFL Common Glyphs
@@ -48,44 +56,13 @@ SMuFL Glyphs
 └── Ranges A-Z
 ```
 
-Presets: `SMuFL Common Glyphs` (916), `SMuFL Glyphs` (2,940), `Clefs` (61),
-`Time Signatures` (32), `Notes & Rests` (172). Glyphs sort by codepoint.
-
-Anchors: run **Glyph > Set Anchors (Cmd-U)** to add `opticalCenter` (dynamics)
-and `stemUpSE` / `stemDownNW` / split stem anchors (noteheads). See
-[`docs/ANCHORS.md`](../docs/ANCHORS.md).
-
-### Install
-
-Use the packages from [Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases):
-
-| Package | Purpose |
-|---|---|
-| `SMuFL-Glyphs.pkg` | Install the classification tables |
-| `SMuFL-Glyphs-Uninstall.pkg` | Remove them |
-| `SMuFL-Metadata.pkg` | Install the exporter plugin |
-| `SMuFL-Metadata-Uninstall.pkg` | Remove it |
-
-Quit Glyphs completely (Cmd-Q) and reopen. The first launch of an unsigned
-package is blocked by macOS; the steps and manual install are in
-[`release/README.md`](../release/README.en.md).
-`release/pkg/` and `release/manual/` are local build outputs from
-`./install/build-release.sh`; they are not in Git.
-
 ## Exporter
 
-Runs from the Glyphs 4 Script menu and writes the SMuFL font metadata JSON:
-`fontName`, `fontVersion`, `designSize`, `sizeRange`, `engravingDefaults`,
-`glyphAdvanceWidths`, `glyphsWithAnchors`, `glyphBBoxes`,
-`glyphsWithAlternates`, `ligatures`, `sets`, `optionalGlyphs`. It does not
-modify the `.glyphs` project.
+The fields below depend on the project and configuration. For scoring fonts, the exporter takes one staff space (the distance between the centers of adjacent staff lines) to be `UPM / 4`.
 
-Download `SMuFL-Metadata.pkg` from
-[Releases](https://github.com/Shinianqi/SMuFL-Glyphs4/releases), or build locally
-and double-click `release/pkg/SMuFL-Metadata.pkg`. You can also copy
-`release/manual/SMuFL Metadata/SMuFL Metadata.glyphsPlugin` into
-`~/Library/Application Support/Glyphs 4/Plugins/`.
-See [`plugin/README.md`](../plugin/README.md).
+`fontName`, `fontVersion`, `designSize`, `sizeRange`, `engravingDefaults`,
+`glyphAdvanceWidths`, `glyphsWithAnchors`, `glyphBBoxes`, `glyphsWithAlternates`,
+`ligatures`, `sets`, `optionalGlyphs`.
 
 ## Rebuild
 
@@ -94,13 +71,16 @@ python3 tools/build_all.py
 ./install/build-release.sh
 ```
 
-Standard library only. Sidebar structure lives in
-[`data/layout/legacy.json`](../data/layout/legacy.json); anchor rules in
-[`data/layout/anchors.json`](../data/layout/anchors.json). See
-[`docs/BUILD.en.md`](../docs/BUILD.en.md).
+Data generation uses only the Python standard library. Packaging requires macOS. The local build outputs `release/pkg/` and `release/manual/` are excluded from Git.
+
+[`data/layout/sidebar.json`](../data/layout/sidebar.json) defines group names, range and class references, and a few hand-picked glyph lists (`list`).
+The build also generates `legacy.json` as a copy of `sidebar.json` to keep old links working during the transition. New tools should read `sidebar.json`.
+See [`data/layout/anchors.json`](../data/layout/anchors.json) for anchor rules.
 
 ## Documentation
 
+- [Installation and removal](../release/README.en.md)
+- [Exporter](../plugin/README.en.md)
 - [Anchors](../docs/ANCHORS.en.md)
 - [Build](../docs/BUILD.en.md)
 - [Provenance](../docs/PROVENANCE.en.md)
@@ -108,7 +88,7 @@ Standard library only. Sidebar structure lives in
 
 ## License
 
-Apache-2.0, see [`LICENSE`](../LICENSE). Third-party notices in [`NOTICE`](../NOTICE):
+Apache-2.0, see [`LICENSE`](../LICENSE). [`NOTICE`](../NOTICE) credits
 SMuFL (FSA), GlyphsSDK (Apache-2.0), Bravura reference data (OFL-1.1), Naruto
 icons (© YH & Kiyoaki).
 

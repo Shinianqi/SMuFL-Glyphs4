@@ -103,6 +103,8 @@ def main(argv=None):
         args.output,
         config_path=args.config,
         script_dir=ROOT,
+        glyphnames_path=os.environ.get("SMUFL_GLYPHNAMES_PATH") or os.path.join(
+            os.path.dirname(ROOT), "data", "generated", "smufl_glyphnames.json"),
         report=report,
     )
     text = exporter.format_report(result)

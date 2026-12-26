@@ -35,6 +35,8 @@ def build() -> dict:
             "codepoint": "U+" + common.codepoint_hex(entry.get("codepoint")),
             "classes": sorted(membership.get(name, [])),
         }
+        if entry.get("alternateCodepoint"):
+            item["alternateCodepoint"] = "U+" + common.codepoint_hex(entry["alternateCodepoint"])
         description = (entry.get("description") or "").strip()
         if description:
             item["description"] = description

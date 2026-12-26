@@ -83,7 +83,7 @@ _debug(
 #: stemUpNW / stemDownSW are listed here because Bravura 1.482 and the
 #: official tools/generate_font_metadata.py emit them as [x, y] pairs even
 #: though the specification text describes them as a scalar extension
-#: amount.  See ASSUMPTIONS.md.  nominalWidth is genuinely scalar and is
+#: amount.  nominalWidth is genuinely scalar and is
 #: therefore deliberately *not* read from a point anchor.
 POINT_ANCHORS: frozenset = frozenset({
     "splitStemUpSE",
@@ -200,12 +200,11 @@ OPTIONAL_GLYPH_MAX = 0xF8FF
 
 #: A Glyphs glyph name that carries no SMuFL semantics.  These are the only
 #: non-canonical names for which a Unicode fallback is attempted.
-GENERIC_GLYPH_NAME_RE = re.compile(r"^(?:uni[0-9A-Fa-f]{4,6}|glyph[0-9]+)$")
+GENERIC_GLYPH_NAME_RE = re.compile(r"^(?:uni[0-9a-f]{4,6}|u[0-9a-f]{5,6}|glyph[0-9]+)$", re.I)
 
 #: Names usable as keys in optionalGlyphs / glyphsWithAnchors for optional
-#: glyphs.  Kept deliberately conservative (no dots, spaces, or leading
-#: digits); names that fail are reported and skipped.
-OPTIONAL_GLYPH_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_+]*$")
+#: glyphs. Keep Glyphs suffixes such as .ss01, but reject empty segments.
+OPTIONAL_GLYPH_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_+]*(?:\.[A-Za-z0-9_+]+)*$")
 
 CODEPOINT_RE = re.compile(r"^U\+[0-9A-F]{4,6}$")
 
@@ -216,8 +215,10 @@ LIGATURE_FEATURE_TAGS = frozenset({"liga", "dlig", "clig", "rlig"})
 #: SMuFL stylistic set tag.
 SET_FEATURE_RE = re.compile(r"^ss\d{2}$")
 
-#: Combined alternate name suffix used by UFO/SMuFL tooling.
-ALTERNATE_SUFFIX_RE = re.compile(r"^(?P<base>.+)\.(?P<tag>salt|ss|cv)(?P<num>\d{2})$")
+#: Bravura also uses additional set types beyond the SMuFL 1.5 draft list.
+SMUFL_SET_TYPES = frozenset({"opticalVariantsSmall", "flagsShort", "flagsStraight",
+                             "timeSigsLarge", "noteheadsLarge"})
+ALTERNATE_SUFFIX_RE = re.compile(r"^(?P<base>.+)\.(?P<tag>salt(?:\d{2})?|ss\d{2}|cv\d{2})$")
 
 #: The Glyphs data table renames these two canonical SMuFL names because
 #: Glyphs does not accept glyph names beginning with a digit.
@@ -456,7 +457,7 @@ def _load_glyphnames_from_xml(path: str) -> Optional[GlyphNameData]:
             if alt:
                 entry["alternateCodepoint"] = alt
         if entry:
-            glyphs[name] = entry
+            glyphs[BUILTIN_GLYPH_ALIASES.get(name, name)] = entry
     if not glyphs:
         return None
     return _build_glyphname_data(glyphs, path + " (XML fallback)")
@@ -1096,23 +1097,31 @@ class GlyphNameResolver:
                 )
                 continue
             self.aliases[source] = target
-        self._cache: Dict[Tuple[str, Tuple[str, ...]], Optional[Resolution]] = {}
+        self._cache: Dict[Tuple[str, Tuple[str, ...], bool], Optional[Resolution]] = {}
+        # PyObjC property access is expensive. Keep the proxy alive with the
+        # values so Python cannot reuse its id during this one export.
+        self._unicodes: Dict[int, Tuple[Any, List[Tuple[int, str]]]] = {}
+        self.by_codepoint: Dict[int, Any] = {}
+
+    def index_font(self, font: Any) -> None:
+        for glyph in getattr(font, "glyphs", []):
+            if getattr(glyph, "export", True):
+                for cp, _ in self.unicodes(glyph):
+                    self.by_codepoint.setdefault(cp, glyph)
+
+    def unicodes(self, glyph: Any) -> List[Tuple[int, str]]:
+        key = id(glyph)
+        if key not in self._unicodes:
+            self._unicodes[key] = (glyph, _glyph_unicodes(glyph, self.report))
+        return self._unicodes[key][1]
 
     def resolve(self, glyph: Any, quiet: bool = False) -> Optional[Resolution]:
         raw_name = str(getattr(glyph, "name", "") or "")
-        unicodes = _glyph_unicodes(glyph, self.report)
+        unicodes = self.unicodes(glyph)
         cache_key = (raw_name, tuple(cp for _, cp in unicodes), quiet)
         if cache_key in self._cache:
             return self._cache[cache_key]
-        if quiet:
-            old_report = self.report
-            self.report = Report()
-            try:
-                resolution = self._resolve(raw_name, unicodes, glyph)
-            finally:
-                self.report = old_report
-        else:
-            resolution = self._resolve(raw_name, unicodes, glyph)
+        resolution = self._resolve(raw_name, unicodes, quiet)
         self._cache[cache_key] = resolution
         return resolution
 
@@ -1123,7 +1132,9 @@ class GlyphNameResolver:
         entry = self.data.glyphs.get(canonical_name, {})
         expected = {entry.get("codepoint"), entry.get("alternateCodepoint")}
         expected.discard(None)
-        if expected and not any(cp in expected for _, cp in unicodes):
+        assigned = {cp for _, cp in unicodes}
+        if expected and (not assigned.intersection(expected) or
+                         any(cp in self.data.codepoint_to_names for cp in assigned - expected)):
             self.report.warn(
                 "glyph-codepoint-mismatch",
                 f"Glyph '{canonical_name}' has Unicode "
@@ -1132,39 +1143,62 @@ class GlyphNameResolver:
                 "is used; check the font's Unicode assignment.",
             )
 
-    def _resolve(self, raw_name: str, unicodes: List[Tuple[int, str]], glyph: Any) -> Optional[Resolution]:
+    def _resolve(self, raw_name: str, unicodes: List[Tuple[int, str]], quiet: bool) -> Optional[Resolution]:
+        # For metrics and feature references, skip routine naming advice.
+        # Conflicting assignments and ambiguous fallbacks still need review.
         if raw_name in self.data.canonical_names:
             self._check_codepoint(raw_name, unicodes)
             return Resolution(raw_name, "canonical")
         if raw_name in self.aliases:
             target = self.aliases[raw_name]
             self._check_codepoint(target, unicodes)
-            self.report.warn(
-                "glyph-alias",
-                f"Glyph '{raw_name}' is mapped to canonical SMuFL name '{target}' "
-                "(known Glyphs-name workaround).",
-            )
+            if not quiet:
+                self.report.warn(
+                    "glyph-alias",
+                    f"Glyph '{raw_name}' is mapped to canonical SMuFL name '{target}' "
+                    "(known Glyphs-name workaround).",
+                )
             return Resolution(target, "alias")
 
         optional_unicodes = [u for u in unicodes if OPTIONAL_GLYPH_MIN <= u[0] <= OPTIONAL_GLYPH_MAX]
         if GENERIC_GLYPH_NAME_RE.match(raw_name) or not raw_name:
             core = [u for u in unicodes if not (OPTIONAL_GLYPH_MIN <= u[0] <= OPTIONAL_GLYPH_MAX)]
-            if len(core) == 1:
-                cp = core[0][1]
-                names = self.data.codepoint_to_names.get(cp, ())
+            if core:
+                # Every assigned core codepoint must agree. A primary PUA
+                # assignment can disambiguate a shared alternate (U+1D1B9).
+                cp = ", ".join(value for _, value in core)
+                candidates = [set(self.data.codepoint_to_names.get(value, ())) for _, value in core]
+                names = sorted(set.intersection(*candidates))
                 if len(names) == 1:
-                    self.report.warn(
-                        "glyph-unicode",
-                        f"Glyph '{raw_name or '(unnamed)'}' was mapped to '{names[0]}' "
-                        f"by Unicode {cp}; rename the glyph to the canonical name to "
-                        "make the mapping explicit.",
-                    )
-                    return Resolution(names[0], "unicode", cp)
+                    primary = self.data.codepoint_of(names[0])
+                    assigned = next((value for _, value in core if value == primary), core[0][1])
+                    if primary and assigned != primary and int(primary[2:], 16) in self.by_codepoint:
+                        self.report.warn(
+                            "glyph-unicode-shadowed",
+                            f"Skipped '{raw_name}' ({cp}): the font has a separate glyph "
+                            f"at the SMuFL codepoint {primary} for '{names[0]}'.",
+                        )
+                        return None
+                    if not quiet or assigned != primary:
+                        self.report.warn(
+                            "glyph-unicode",
+                            f"Glyph '{raw_name or '(unnamed)'}' was mapped to '{names[0]}' "
+                            f"by Unicode {cp}; rename the glyph to the canonical name to "
+                            "make the mapping explicit.",
+                        )
+                    return Resolution(names[0], "unicode", assigned)
                 if len(names) > 1:
-                    self.report.error(
+                    self.report.warn(
                         "glyph-unicode-ambiguous",
                         f"Glyph '{raw_name}' has Unicode {cp}, which maps to several "
                         f"SMuFL names ({', '.join(names)}); not exported. Rename the glyph.",
+                    )
+                    return None
+                if len(core) > 1 and any(candidates):
+                    self.report.warn(
+                        "glyph-unicode-multiple",
+                        f"Glyph '{raw_name}' has conflicting Unicode values ({cp}); "
+                        "assign a canonical name to resolve it.",
                     )
                     return None
             if len(optional_unicodes) == 1:
@@ -1176,6 +1210,8 @@ class GlyphNameResolver:
                     )
                     return None
                 return Resolution(raw_name, "optional", optional_unicodes[0][1])
+            if quiet:
+                return None
             if len(unicodes) > 1:
                 self.report.warn(
                     "glyph-unicode-multiple",
@@ -1203,6 +1239,8 @@ class GlyphNameResolver:
         # A non-generic, non-canonical core glyph: deliberately do not guess
         # from Unicode, because that could silently export an alternate as
         # the canonical character.
+        if quiet and not any(cp in self.data.codepoint_to_names for _, cp in unicodes):
+            return None
         if unicodes:
             cps = ", ".join(cp for _, cp in unicodes)
             self.report.warn(
@@ -1240,47 +1278,73 @@ class FeatureData:
         return any(self.set_members.values())
 
 
-def _feature_substitutions(code: str) -> List[Tuple[str, List[str], List[str]]]:
-    """Return (kind, left, right) for simple sub statements in FDK code."""
+def _feature_substitutions(code: str, tag: str, report: Report) -> List[Tuple[str, str, str]]:
+    """Keep both sides intact until we can distinguish classes from sequences."""
     text = re.sub(r"#[^\n]*", "", code or "")
-    results: List[Tuple[str, List[str], List[str]]] = []
-    for match in re.finditer(r"\bsub\s+([^;]+?)\s*;", text, re.S):
-        body = " ".join(match.group(1).split())
-        if "'" in body:
+    results: List[Tuple[str, str, str]] = []
+    # A lookup defined inside this feature belongs to it. A reference to a
+    # lookup elsewhere is not sufficient to infer any substitution.
+    text = re.sub(r"\blookup\s+([\w.]+)\s*\{([^{}]*)\}\s*\1\s*;", r"\2", text)
+    for statement in text.split(";"):
+        statement = " ".join(statement.split())
+        if not re.search(r"\b(?:r?sub(?:stitute)?|reversesub|lookup)\b", statement):
             continue
-        if " from " in body:
-            left, right = body.split(" from ", 1)
-            right = right.strip()
-            if not (right.startswith("[") and right.endswith("]")):
-                continue
-            results.append(("from", left.split(), right[1:-1].split()))
-        elif " by " in body:
-            left, right = body.split(" by ", 1)
-            results.append(("by", left.split(), right.split()))
+        match = re.fullmatch(r"sub(?:stitute)? (.+?) (by|from) (.+)", statement)
+        if not match or "'" in statement or " lookup " in statement:
+            report.warn("feature-unsupported", f"{tag}: skipped unsupported statement '{statement}'.")
+            continue
+        left, kind, right = match.groups()
+        results.append((kind, left, right))
     return results
 
 
 def _parse_class_definitions(font: Any) -> Dict[str, List[str]]:
+    """Read GSClass.name and GSClass.code, or a complete FEA definition."""
     classes: Dict[str, List[str]] = {}
+
+    def define(name: str, body: str) -> None:
+        members = body.split()
+        # An empty list marks a conflicting or unsupported definition. Warn
+        # only if a supported feature actually references this class.
+        if (not all(re.fullmatch(r"[A-Za-z0-9_.+]+", g) for g in members)
+                or (name in classes and classes[name] != members)):
+            members = []
+        classes[name] = members
+
     for cls in getattr(font, "classes", []):
-        code = str(getattr(cls, "code", "") or "")
-        for match in re.finditer(r"@?([A-Za-z0-9_.]+)\s*=\s*\[([^\]]*)\];", code):
-            name = match.group(1)
-            classes[name] = [t for t in match.group(2).split() if t]
+        if not getattr(cls, "active", True):
+            continue
+        code = re.sub(r"#[^\n]*", "", str(getattr(cls, "code", "") or "")).strip()
+        if "=" in code:
+            for match in re.finditer(r"@?([A-Za-z0-9_.]+)\s*=\s*\[([^\]]*)\]\s*;", code):
+                define(*match.groups())
+        else:
+            name = str(getattr(cls, "name", "") or "").strip().lstrip("@")
+            if name:
+                define(name, code[1:-1] if code.startswith("[") and code.endswith("]") else code)
     return classes
 
 
-def _expand_tokens(tokens: List[str], classes: Dict[str, List[str]]) -> List[str]:
-    result: List[str] = []
-    for token in tokens:
-        if token.startswith("@"):
-            name = token[1:]
-            result.extend(classes.get(name, []))
-        elif token in classes:
-            result.extend(classes[token])
-        else:
-            result.append(token)
-    return result
+def _expand_tokens(text: str, classes: Dict[str, List[str]]) -> List[List[str]]:
+    """Each FEA class occupies ONE position, with a choice of glyphs."""
+    positions = []
+    for token in re.findall(r"\[[^\[\]]*\]|\S+", text):
+        members = token[1:-1].split() if token.startswith("[") and token.endswith("]") else [token]
+        choices = []
+        for member in members:
+            if member.startswith("@"):
+                values = classes.get(member[1:])
+                if not values:
+                    raise ValueError(f"cannot expand class {member}")
+                choices.extend(values)
+            elif re.fullmatch(r"[A-Za-z0-9_.+]+", member):
+                choices.append(member)
+            else:
+                raise ValueError(f"unsupported token '{member}'")
+        if not choices or len(set(choices)) != len(choices):
+            raise ValueError(f"empty or duplicate members in '{token}'")
+        positions.append(choices)
+    return positions
 
 
 def _extract_features(
@@ -1306,7 +1370,11 @@ def _extract_features(
     classes = _parse_class_definitions(font)
     cache: Dict[str, Optional[Tuple[Any, Optional[str], Any]]] = {}
     missing: Counter = Counter()
-    ligature_conflicts: List[str] = []
+    ligature_conflicts: Set[str] = set()
+    explicit_tags: Set[str] = set()
+    alternate_pairs: Set[Tuple[str, str]] = set()
+    ambiguous_bases: Set[str] = set()
+    set_members: Dict[str, Dict[str, Optional[Tuple[str, str, str]]]] = {}
 
     def resolve_ref(raw: str) -> Optional[Tuple[Any, Optional[str], Any]]:
         if raw in cache:
@@ -1319,11 +1387,14 @@ def _extract_features(
         resolution = resolver.resolve(glyph, quiet=True)
         if resolution is None:
             cache[raw] = None
+            report.warn("feature-unmapped", f"Cannot resolve feature glyph '{raw}' to a SMuFL name; skipped.")
             return None
         cp = resolution.codepoint
-        if not cp:
-            unicodes = _glyph_unicodes(glyph, Report())
-            cp = unicodes[0][1] if unicodes else None
+        if resolution.kind != "optional":
+            # A Unicode equivalent identifies a glyph, but cannot establish
+            # that the font actually encodes it at its SMuFL PUA position.
+            primary = glyphnames.glyphs.get(resolution.name, {}).get("codepoint")
+            cp = next((value for _, value in resolver.unicodes(glyph) if value == primary), None)
         result = (resolution, cp, glyph)
         cache[raw] = result
         return result
@@ -1341,18 +1412,26 @@ def _extract_features(
                 f"Alternate '{alt_res.name}' has optional base '{base_res.name}'; skipped.",
             )
             return
-        if alt_res.name == base_res.name or not alt_cp:
+        if not alt_cp:
+            report.warn("alternate-no-codepoint", f"Alternate '{alt_res.name}' has no assigned SMuFL codepoint; skipped.")
             return
-        existing = data.alternates.setdefault(base_res.name, [])
-        if not any(name == alt_res.name for name, _ in existing):
-            existing.append((alt_res.name, alt_cp))
-        data.alternate_base[alt_res.name] = base_res.name
+        if alt_res.name == base_res.name:
+            return
+        pair = (base_res.name, alt_res.name)
+        if pair not in alternate_pairs:
+            alternate_pairs.add(pair)
+            data.alternates.setdefault(base_res.name, []).append((alt_res.name, alt_cp))
+        previous = data.alternate_base.setdefault(alt_res.name, base_res.name)
+        if previous != base_res.name:
+            ambiguous_bases.add(alt_res.name)
         if SET_FEATURE_RE.match(tag):
-            members = data.set_members.setdefault(tag, [])
-            if not any(name == alt_res.name for _, name, _ in members):
-                members.append((base_res.name, alt_res.name, alt_cp))
+            members = set_members.setdefault(tag, {})
+            item = (base_res.name, alt_res.name, alt_cp)
+            if members.setdefault(alt_res.name, item) != item:
+                members[alt_res.name] = None
+                report.warn("set-conflict", f"{tag}: skipped '{alt_res.name}' with multiple alternateFor values.")
 
-    def add_ligature(output_raw: str, component_raws: List[str]) -> None:
+    def add_ligature(output_raw: str, positions: List[List[str]]) -> None:
         output = resolve_ref(output_raw)
         if output is None:
             return
@@ -1360,27 +1439,35 @@ def _extract_features(
         if not output_cp:
             report.warn(
                 "ligature-no-codepoint",
-                f"Ligature '{output_res.name}' has no Unicode; skipped.",
+                f"Ligature '{output_res.name}' has no assigned SMuFL codepoint; skipped.",
             )
             return
+        # SMuFL has one component sequence per ligature name. A class with
+        # several options cannot be represented by concatenating its members.
+        if any(len(choices) != 1 for choices in positions):
+            ligature_conflicts.add(output_res.name)
+            return
         components: List[str] = []
-        for raw in component_raws:
-            comp = resolve_ref(raw)
+        for choices in positions:
+            comp = resolve_ref(choices[0])
             if comp is None:
                 return
             components.append(comp[0].name)
         previous = data.ligatures.get(output_res.name)
         if previous is not None:
             if previous[0] != components:
-                ligature_conflicts.append(output_res.name)
+                ligature_conflicts.add(output_res.name)
             return
         data.ligatures[output_res.name] = (components, output_cp)
 
     for feature in getattr(font, "features", []):
         tag = str(getattr(feature, "name", "") or "").strip()
-        if not tag or not bool(getattr(feature, "active", True)):
+        if tag not in LIGATURE_FEATURE_TAGS and not ALTERNATE_FEATURE_RE.match(tag):
             continue
-        code = str(getattr(feature, "code", "") or "")
+        if not bool(getattr(feature, "active", True)):
+            explicit_tags.add(tag)
+            continue
+        code = str(getattr(feature, "code", "") or "").strip()
         if not code:
             if bool(getattr(feature, "automatic", False)):
                 report.warn(
@@ -1390,47 +1477,79 @@ def _extract_features(
                     "or use glyph-name suffixes.",
                 )
             continue
-        statements = _feature_substitutions(code)
-        if not statements:
-            continue
-        if tag in LIGATURE_FEATURE_TAGS:
-            for kind, left, right in statements:
-                if kind != "by" or len(left) < 2 or len(right) != 1:
-                    continue
-                add_ligature(right[0], _expand_tokens(left, classes))
-        elif tag == "salt" or ALTERNATE_FEATURE_RE.match(tag):
-            for kind, left, right in statements:
-                if kind == "from":
-                    bases = _expand_tokens(left, classes)
-                    alts = _expand_tokens(right, classes)
-                    for base in bases:
-                        for alt in alts:
-                            add_alternate(base, alt, tag)
-                elif kind == "by" and len(right) == 1:
-                    for base in _expand_tokens(left, classes):
-                        add_alternate(base, right[0], tag)
+        explicit_tags.add(tag)
+        for kind, left, right in _feature_substitutions(code, tag, report):
+            try:
+                inputs = _expand_tokens(left, classes)
+                outputs = _expand_tokens(right, classes)
+                if len(outputs) != 1:
+                    raise ValueError("expected one output glyph or class")
+                targets = outputs[0]
+                if tag in LIGATURE_FEATURE_TAGS:
+                    if kind != "by" or len(inputs) < 2 or len(targets) != 1:
+                        raise ValueError("expected two or more components and one ligature")
+                    add_ligature(targets[0], inputs)
+                elif len(inputs) != 1:
+                    raise ValueError("expected one input glyph or class for alternates")
+                elif any(resolve_ref(raw) is None for raw in inputs[0] + targets):
+                    raise ValueError("unresolved input or output glyph")
+                elif kind == "from":
+                    if len(inputs[0]) != 1 or not right.startswith(("[", "@")):
+                        raise ValueError("expected one base glyph and a class of alternates")
+                    for target in targets:
+                        add_alternate(inputs[0][0], target, tag)
+                elif not right.startswith(("[", "@")):
+                    # FEA permits a class to map to a single glyph. Classes
+                    # on both sides, however, are always paired by position.
+                    for base in inputs[0]:
+                        add_alternate(base, targets[0], tag)
+                else:
+                    if len(inputs[0]) != len(targets):
+                        raise ValueError("expected equally sized input and output classes")
+                    for base, target in zip(inputs[0], targets):
+                        add_alternate(base, target, tag)
+            except ValueError as exc:
+                report.warn("feature-unsupported", f"{tag}: skipped 'sub {left} {kind} {right}' ({exc}).")
 
     # Fallback for fonts whose OpenType features are missing/empty but whose
     # glyph names follow the Adobe/SMuFL suffix convention.
-    for raw_name, glyph in raw_glyphs.items():
+    # Never re-create an ambiguous or unsupported rule from a name alone.
+    infer_ligatures = not (explicit_tags & LIGATURE_FEATURE_TAGS)
+    for raw_name in raw_glyphs:
         match = ALTERNATE_SUFFIX_RE.match(raw_name)
         if match:
-            add_alternate(match.group("base"), raw_name, match.group("tag") + match.group("num"))
-        if "_" in raw_name:
+            tag = match.group("tag")
+            if tag.startswith("salt"):
+                tag = "salt"
+            if tag not in explicit_tags:
+                add_alternate(match.group("base"), raw_name, tag)
+        if infer_ligatures and "_" in raw_name:
             parts = raw_name.split("_")
             if len(parts) > 1 and all(part in raw_glyphs for part in parts):
-                add_ligature(raw_name, parts)
+                add_ligature(raw_name, [[part] for part in parts])
 
+    # A shared alternate has no unique source from which to copy classes.
+    # Its explicit links and alternateFor within each distinct set are valid.
+    if ambiguous_bases:
+        for name in ambiguous_bases:
+            data.alternate_base.pop(name, None)
+        report.warn("alternate-conflict", "Omitted class inheritance for alternates with "
+                    "multiple bases: " + ", ".join(sorted(ambiguous_bases)) + ".")
+    for tag, members in set_members.items():
+        unambiguous = [item for item in members.values() if item is not None]
+        if unambiguous:
+            data.set_members[tag] = unambiguous
     if ligature_conflicts:
-        names = ", ".join(sorted(set(ligature_conflicts)))
+        for name in ligature_conflicts:
+            data.ligatures.pop(name, None)
         report.warn(
             "ligature-conflict",
-            f"{len(set(ligature_conflicts))} ligature(s) have multiple component "
-            f"definitions; keeping the first: {names}.",
+            "Skipped ligatures with more than one possible component sequence: "
+            + ", ".join(sorted(ligature_conflicts)) + ".",
         )
     if missing:
         names = ", ".join(f"{name} ({count})" for name, count in sorted(missing.items())[:12])
-        report.info("feature-missing-refs", f"Feature references not found in the font: {names}.")
+        report.warn("feature-missing-refs", f"Skipped references to missing feature glyphs: {names}.")
     if data.has_alternates():
         report.info("alternates", f"Derived {sum(len(v) for v in data.alternates.values())} alternates for {len(data.alternates)} base glyphs.")
     if data.has_ligatures():
@@ -1582,22 +1701,18 @@ def _measure_engraving_ruler(layer: Any, ruler: str) -> Optional[float]:
     return None
 
 
-def _compute_engraving_defaults(font: Any, master: Any, report: Report) -> Dict[str, Any]:
+def _compute_engraving_defaults(
+    font: Any, master: Any, report: Report, resolver: GlyphNameResolver,
+) -> Dict[str, Any]:
     staff = _staff_space(font, report)
     if staff is None:
         return {}
-    by_codepoint: Dict[int, Any] = {}
-    for glyph in getattr(font, "glyphs", []):
-        if not getattr(glyph, "export", True):
-            continue
-        for cp, _ in _glyph_unicodes(glyph, report):
-            by_codepoint.setdefault(cp, glyph)
-
+    measurements: Dict[Tuple[str, str], Optional[float]] = {}
     result: Dict[str, Any] = {}
     missing: List[str] = []
     unmeasurable: List[str] = []
     for key, (codepoint, ruler) in ENGRAVING_DEFAULT_MAPPING.items():
-        glyph = by_codepoint.get(int(codepoint, 16))
+        glyph = resolver.by_codepoint.get(int(codepoint, 16))
         if glyph is None:
             missing.append(f"{key} (U+{codepoint})")
             continue
@@ -1606,7 +1721,9 @@ def _compute_engraving_defaults(font: Any, master: Any, report: Report) -> Dict[
             missing.append(f"{key} (U+{codepoint})")
             continue
         try:
-            value = _measure_engraving_ruler(layer, ruler)
+            if (codepoint, ruler) not in measurements:
+                measurements[codepoint, ruler] = _measure_engraving_ruler(layer, ruler)
+            value = measurements[codepoint, ruler]
         except Exception as exc:
             report.warn("engraving-measure", f"Could not measure {key} from U+{codepoint}: {exc}.")
             continue
@@ -1641,6 +1758,7 @@ def _optional_glyphs(
     glyphnames: GlyphNameData,
     include: bool,
     report: Report,
+    resolver: GlyphNameResolver,
     optional_ref: Optional[Dict[str, Dict[str, Any]]] = None,
     source: Optional[Dict[str, Any]] = None,
     alternate_base: Optional[Dict[str, str]] = None,
@@ -1660,12 +1778,9 @@ def _optional_glyphs(
     for glyph in getattr(font, "glyphs", []):
         if not getattr(glyph, "export", True):
             continue
-        layer = _layer_for_master(glyph, master)
-        if layer is None:
-            continue
-        unicodes = _glyph_unicodes(glyph, report)
+        unicodes = resolver.unicodes(glyph)
         optional = [u for u in unicodes if OPTIONAL_GLYPH_MIN <= u[0] <= OPTIONAL_GLYPH_MAX]
-        if not optional:
+        if not optional or _layer_for_master(glyph, master) is None:
             continue
         if len(optional) > 1:
             report.warn(
@@ -1829,12 +1944,64 @@ def _description_for_glyph(
     return None
 
 
+def _source_feature_section(
+    section: str, source: Dict[str, Any], resolver: GlyphNameResolver,
+    optional: Dict[str, str], report: Report,
+) -> Dict[str, Any]:
+    """Use a supplied section only when no rules were derived for it.
+
+    A prior export may describe targets which were removed or re-encoded.
+    Keep other entries and their descriptions, without editing the source.
+    Leave malformed structures to the schema validator.
+    """
+    entries = source.get(section)
+    if not isinstance(entries, dict) or not entries:
+        return {}
+
+    def current(item: Any, name: Optional[str] = None) -> bool:
+        if not isinstance(item, dict):
+            return True
+        if name is None:
+            name = item.get("name")
+        cp = item.get("codepoint")
+        if not isinstance(name, str) or not isinstance(cp, str) or not CODEPOINT_RE.fullmatch(cp):
+            return True
+        expected = optional.get(name) or resolver.data.codepoint_of(name)
+        glyph = resolver.by_codepoint.get(int(cp[2:], 16))
+        match = resolver.resolve(glyph, quiet=True) if cp == expected and glyph is not None else None
+        if match is not None and match.name == name:
+            return True
+        report.warn("source-stale-target",
+                    f"Skipped metadataSource.{section} target '{name}' ({cp}): "
+                    "no matching exported glyph at this codepoint.")
+        return False
+
+    result = {}
+    field = "alternates" if section == "glyphsWithAlternates" else "glyphs"
+    for key, entry in entries.items():
+        if section == "ligatures":
+            if current(entry, key):
+                result[key] = entry
+            continue
+        items = entry.get(field) if isinstance(entry, dict) else None
+        if not isinstance(items, list) or not items:
+            result[key] = entry
+            continue
+        kept = [item for item in items if current(item)]
+        if kept:
+            result[key] = {**entry, field: kept}
+    if result:
+        report.warn("source-fallback", f"Using {section} from metadataSource (feature parsing produced none).")
+    return result
+
+
 def _extract_glyph_data(
     font: Any,
     master: Any,
     glyphnames: GlyphNameData,
     config: Dict[str, Any],
     report: Report,
+    resolver: GlyphNameResolver,
     optional_ref: Optional[Dict[str, Dict[str, Any]]] = None,
     source: Optional[Dict[str, Any]] = None,
     sets_template: Optional[Dict[str, Dict[str, str]]] = None,
@@ -1868,10 +2035,9 @@ def _extract_glyph_data(
     include_ligatures = _bool_config(config, "includeLigatures", True, report)
     include_sets = _bool_config(config, "includeSets", True, report)
 
-    resolver = GlyphNameResolver(glyphnames, config, report)
     feature_data = _extract_features(font, resolver, glyphnames, report)
     optional, optional_name_to_cp = _optional_glyphs(
-        font, master, glyphnames, include_optional, report,
+        font, master, glyphnames, include_optional, report, resolver,
         optional_ref=optional_ref, source=source,
         alternate_base=feature_data.alternate_base,
     )
@@ -1939,7 +2105,7 @@ def _extract_glyph_data(
         needs_identity = bool(glyph_anchors) or include_bboxes or include_widths
         if not needs_identity:
             continue
-        resolution = resolver.resolve(glyph, quiet=not bool(glyph_anchors))
+        resolution = resolver.resolve(glyph, quiet=not glyph_anchors)
         if resolution is None:
             continue
         if resolution.kind == "optional" and not include_optional:
@@ -1973,11 +2139,9 @@ def _extract_glyph_data(
                 if resolution.kind == "optional":
                     report.incr("optional_glyphs_with_anchors")
 
-        unicodes = _glyph_unicodes(glyph, report)
-        is_member = resolution.kind in ("canonical", "alias", "optional") or any(
-            0xE000 <= cp <= 0xF8FF for cp, _ in unicodes
-        )
-        if include_bboxes and is_member:
+        # A unique resolved identity suffices, including a canonical glyph
+        # without Unicode and a generic glyph with only an alternate codepoint.
+        if include_bboxes:
             try:
                 bounds = layer.bounds
                 bx = float(bounds.origin.x)
@@ -1996,7 +2160,7 @@ def _extract_glyph_data(
             except Exception as exc:
                 report.warn("bbox-failed", f"Could not read bounds for '{output_name}': {exc}.")
 
-        if include_widths and is_member:
+        if include_widths:
             try:
                 width = float(layer.width)
                 if math.isfinite(width):
@@ -2015,7 +2179,6 @@ def _extract_glyph_data(
             report.error("manual-anchors-shape", "'glyphsWithAnchors' in the configuration must be an object.")
         else:
             present = set(anchors)
-            resolver = GlyphNameResolver(glyphnames, config, Report())
             font_output_names = set()
             for glyph in getattr(font, "glyphs", []):
                 if not getattr(glyph, "export", True):
@@ -2062,6 +2225,7 @@ def _extract_glyph_data(
                         f"Manual anchor '{anchor_name}' on '{glyph_name}' overrides/adds the extracted value.",
                     )
 
+    _check_cutouts(anchors, bboxes, report)
     if ignored_anchor_names:
         names = ", ".join(f"{name} ({count})" for name, count in sorted(ignored_anchor_names.items()))
         report.info("ignored-anchors", f"Ignored non-SMuFL anchors: {names}.")
@@ -2083,10 +2247,9 @@ def _extract_glyph_data(
                 entries.append({"codepoint": alt_cp, "name": alt_name})
             if entries:
                 alternates_section[base] = {"alternates": entries}
-        if not alternates_section and isinstance(source.get("glyphsWithAlternates"), dict):
-            alternates_section = source["glyphsWithAlternates"]
-            if alternates_section:
-                report.warn("source-fallback", "Using glyphsWithAlternates from metadataSource (feature parsing produced none).")
+        if not alternates_section:
+            alternates_section = _source_feature_section(
+                "glyphsWithAlternates", source, resolver, optional_name_to_cp, report)
         if alternates_section:
             report.incr("alternate_bases", len(alternates_section))
             report.info("alternates-section", f"Building glyphsWithAlternates for {len(alternates_section)} base glyphs.")
@@ -2106,10 +2269,9 @@ def _extract_glyph_data(
             if description:
                 item["description"] = description
             ligatures_section[name] = item
-        if not ligatures_section and isinstance(source.get("ligatures"), dict):
-            ligatures_section = source["ligatures"]
-            if ligatures_section:
-                report.warn("source-fallback", "Using ligatures from metadataSource (feature parsing produced none).")
+        if not ligatures_section:
+            ligatures_section = _source_feature_section(
+                "ligatures", source, resolver, optional_name_to_cp, report)
         if ligatures_section:
             report.incr("ligatures", len(ligatures_section))
             report.info("ligatures-section", f"Building {len(ligatures_section)} ligatures.")
@@ -2150,10 +2312,8 @@ def _extract_glyph_data(
                     "description": template["description"],
                     "glyphs": glyphs,
                 }
-        if not sets_section and isinstance(source.get("sets"), dict):
-            sets_section = source["sets"]
-            if sets_section:
-                report.warn("source-fallback", "Using sets from metadataSource (feature parsing produced none).")
+        if not sets_section:
+            sets_section = _source_feature_section("sets", source, resolver, optional_name_to_cp, report)
         if sets_section:
             report.incr("sets", len(sets_section))
             report.info("sets-section", f"Building {len(sets_section)} stylistic sets.")
@@ -2165,6 +2325,34 @@ def _extract_glyph_data(
 # ---------------------------------------------------------------------------
 # Validation
 # ---------------------------------------------------------------------------
+
+def _check_cutouts(anchors: Dict[str, Dict[str, Any]], bboxes: Dict[str, Any], report: Report) -> None:
+    """Check final positions, including overrides. Never infer free space from a box."""
+    problems: Dict[str, List[str]] = {"empty": [], "outside": []}
+    for name, points in anchors.items():
+        box = bboxes.get(name)
+        if not box:
+            continue
+        left, bottom = box["bBoxSW"]
+        right, top = box["bBoxNE"]
+        if left >= right or bottom >= top:
+            continue
+        for corner in ("NE", "NW", "SE", "SW"):
+            key = "cutOut" + corner
+            if key not in points:
+                continue
+            x, y = points[key]
+            if not (left <= x <= right and bottom <= y <= top):
+                problems["outside"].append(f"{name}.{key}")
+            elif x == (right if corner[1] == "E" else left) or y == (top if corner[0] == "N" else bottom):
+                problems["empty"].append(f"{name}.{key}")
+    for kind, items in problems.items():
+        if items:
+            reason = "zero area" if kind == "empty" else "outside the bounding box"
+            examples = ", ".join(items[:10]) + (", …" if len(items) > 10 else "")
+            report.warn("cutout-" + kind, f"Check {len(items)} cut-out(s) ({reason}): {examples}. "
+                        "Positions were exported unchanged.")
+
 
 def _is_number(value: Any) -> bool:
     return (
@@ -2420,6 +2608,7 @@ def validate_metadata(
                             report.warn("schema-alternate-range", f"Alternate codepoint {cp} is outside the usual optional range U+F400–U+F8FF.")
                     if not isinstance(name, str) or not name:
                         report.error("schema-alternate-name", f"Invalid alternate name in '{base_name}'.")
+                        continue
                     elif name not in glyphnames.canonical_names and name not in optional_declared:
                         report.error("schema-alternate-name", f"Alternate '{name}' is not a declared optional or canonical glyph.")
                     if name in seen:
@@ -2449,11 +2638,11 @@ def validate_metadata(
                     if not (0xE000 <= value <= 0xF8FF):
                         report.error("schema-ligature-codepoint", f"ligatures.{name}.codepoint {cp} is outside the SMuFL range U+E000–U+F8FF.")
                 components = entry.get("componentGlyphs")
-                if not isinstance(components, list) or not components or not all(isinstance(c, str) and c for c in components):
-                    report.error("schema-ligature-components", f"ligatures.{name}.componentGlyphs must be a non-empty array of names.")
-                else:
+                if not isinstance(components, list) or len(components) < 2 or not all(isinstance(c, str) and c for c in components):
+                    report.error("schema-ligature-components", f"ligatures.{name}.componentGlyphs must contain at least two names.")
+                if isinstance(components, list):
                     for component in components:
-                        if component not in glyphnames.canonical_names and component not in optional_declared:
+                        if isinstance(component, str) and component not in glyphnames.canonical_names and component not in optional_declared:
                             report.error("schema-ligature-component", f"Ligature component '{component}' in '{name}' is not a declared glyph.")
                 description = entry.get("description")
                 if description is not None and not isinstance(description, str):
@@ -2478,6 +2667,10 @@ def validate_metadata(
                     value = entry.get(key)
                     if not isinstance(value, str) or not value.strip():
                         report.error("schema-set-string", f"sets.{tag}.{key} must be a non-empty string.")
+                    elif key == "type" and value not in SMUFL_SET_TYPES:
+                        report.warn("set-type-extension",
+                                    f"sets.{tag} uses '{value}', outside the SMuFL 1.5 draft list. "
+                                    "The type is preserved but may be unfamiliar to consumers.")
                 glyphs = entry.get("glyphs")
                 if not isinstance(glyphs, list) or not glyphs:
                     report.error("schema-set-glyphs", f"sets.{tag}.glyphs must be a non-empty array.")
@@ -2505,6 +2698,7 @@ def validate_metadata(
                     name = item.get("name")
                     if not isinstance(name, str) or not name:
                         report.error("schema-set-name", f"sets.{tag} has an invalid glyph name.")
+                        continue
                     elif name not in glyphnames.canonical_names and name not in optional_declared:
                         report.error("schema-set-name", f"sets.{tag} glyph '{name}' is not a declared optional or canonical glyph.")
                     if name in seen:
@@ -2601,9 +2795,12 @@ def build_metadata(
         report.info("sizeRange-absent", "sizeRange is not configured; the optional field is omitted.")
 
     include_engraving = _bool_config(config, "includeEngravingDefaults", True, report)
+    resolver = GlyphNameResolver(glyphnames, config, report)
+    if master is not None:
+        resolver.index_font(font)
     automatic_engraving: Dict[str, Any] = {}
     if include_engraving and master is not None:
-        automatic_engraving = _compute_engraving_defaults(font, master, report)
+        automatic_engraving = _compute_engraving_defaults(font, master, report, resolver)
     engraving = _merge_engraving_defaults(automatic_engraving, config, source, report) if include_engraving else None
     if engraving:
         metadata["engravingDefaults"] = engraving
@@ -2619,7 +2816,7 @@ def build_metadata(
     if master is not None:
         (anchors, bboxes, widths, optional, optional_name_to_cp,
          alternates_section, ligatures_section, sets_section) = _extract_glyph_data(
-            font, master, glyphnames, config, report,
+            font, master, glyphnames, config, report, resolver,
             optional_ref=optional_ref, source=source, sets_template=sets_template,
         )
         optional_names = set(optional_name_to_cp)

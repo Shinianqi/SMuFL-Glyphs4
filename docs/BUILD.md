@@ -13,12 +13,12 @@ python3 tools/build_all.py
 | 脚本 | 输出 |
 |---|---|
 | `build_glyphdata.py` | `data/generated/GlyphData-SMuFL.xml` |
-| `build_groups.py` | `data/generated/Groups-SMuFL.plist` |
+| `build_groups.py` | `data/generated/Groups-SMuFL.plist`, `data/layout/legacy.json` |
 | `build_glyphnames_snapshot.py` | `data/generated/smufl_glyphnames.json` |
 
 最后运行 `verify.py` 检查结果。
 
-生成结果是确定性的；结果已提交到仓库，安装和使用时不需要运行 Python。
+仓库提供生成好的分类表，安装和使用分类表无需 Python。[导出插件和脚本](../plugin/README.md)需要 Glyphs 使用的 Python 能导入 PyObjC。
 
 ## 更新 SMuFL 数据
 
@@ -62,13 +62,14 @@ bundle 由 `plugin/bundle/`（GlyphsSDK 骨架）+ 导出器 + 生成好的
 ## 测试
 
 ```bash
+./install/test-install.sh  # 仅 macOS，在临时用户目录验证安装与卸载
 cd plugin
 SMUFL_EXPORTER_NO_MAIN=1 python3 -m unittest discover -s tests -v
 ```
 
 ## 改侧边栏分组
 
-编辑 `data/layout/legacy.json`：
+编辑 `data/layout/sidebar.json`：
 
 - 分组：`{"name": ..., "icon": ..., "children": [...]}`
 - 叶子：`{"name": ..., "range": "<ranges.json 的键>"}` 或
@@ -76,7 +77,7 @@ SMUFL_EXPORTER_NO_MAIN=1 python3 -m unittest discover -s tests -v
 - `languages[0].precreate` 定义启动窗口入口，`from` 支持
   `all` / `category:<名字>` / `basics:<名字>` / `name:<叶子名>`。
 
-叶子不存字形列表，字形来自官方数据。
+少数手选分组用 `list` 列出规范名。运行 `python3 tools/build_all.py` 后，`data/layout/legacy.json` 会与 `sidebar.json` 逐字节一致。旧路径仅供过渡，新的下游工具请直接读取 `sidebar.json`。
 
 > `Flags` 的名字末尾有一个零宽空格（U+200B）。Glyphs 的
 > `categories.strings` 会把 `Flags` 本地化成「旗帜」，加这个字符可以绕开本地化，

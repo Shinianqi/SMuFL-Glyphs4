@@ -16,6 +16,8 @@ UPSTREAM = os.path.join(ROOT, "data", "upstream")
 LAYOUT = os.path.join(ROOT, "data", "layout")
 GENERATED = os.path.join(ROOT, "data", "generated")
 ICONS = os.path.join(ROOT, "icons")
+SIDEBAR = os.path.join(LAYOUT, "sidebar.json")
+LEGACY_SIDEBAR = os.path.join(LAYOUT, "legacy.json")
 
 GLYPH_DATA_XML = os.path.join(GENERATED, "GlyphData-SMuFL.xml")
 GROUPS_PLIST = os.path.join(GENERATED, "Groups-SMuFL.plist")
